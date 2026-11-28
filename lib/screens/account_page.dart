@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/auth_api.dart';
 import '../data/auth_session_store.dart';
+import '../data/profile_sync_service.dart';
 
 class AccountPage extends StatefulWidget {
   const AccountPage({super.key, this.api, this.sessionStore});
@@ -126,6 +127,32 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  Future<void> _synchronize() async {
+    final api = _api;
+    final session = _session;
+    if (api == null || session == null) {
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      final count = await ProfileSyncService(baseUri: api.baseUri)
+          .synchronize(session);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Синхронізовано профіль і $count партій.')),
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _error = 'Не вдалося синхронізувати дані: $error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = _api;
@@ -141,7 +168,12 @@ class _AccountPageState extends State<AccountPage> {
                   if (api == null)
                     const _AccountSetupGuide()
                   else if (session != null)
-                    _SignedInCard(session: session, onLogout: _logout)
+                    _SignedInCard(
+                      session: session,
+                      onLogout: _logout,
+                      onSynchronize: _synchronize,
+                      isSynchronizing: _isSubmitting,
+                    )
                   else
                     _AccountForm(
                       formKey: _formKey,
@@ -271,10 +303,17 @@ class _AccountForm extends StatelessWidget {
 }
 
 class _SignedInCard extends StatelessWidget {
-  const _SignedInCard({required this.session, required this.onLogout});
+  const _SignedInCard({
+    required this.session,
+    required this.onLogout,
+    required this.onSynchronize,
+    required this.isSynchronizing,
+  });
 
   final AuthSession session;
   final Future<void> Function() onLogout;
+  final Future<void> Function() onSynchronize;
+  final bool isSynchronizing;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +334,14 @@ class _SignedInCard extends StatelessWidget {
               : 'Роль: гравець',
         ),
         const SizedBox(height: 24),
+        FilledButton.icon(
+          onPressed: isSynchronizing ? null : onSynchronize,
+          icon: const Icon(Icons.sync_rounded),
+          label: Text(
+            isSynchronizing ? 'Синхронізація…' : 'Синхронізувати дані',
+          ),
+        ),
+        const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: onLogout,
           icon: const Icon(Icons.logout_rounded),

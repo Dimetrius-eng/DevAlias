@@ -9,7 +9,7 @@ class GameDatabase {
   GameDatabase._();
 
   static const _databaseName = 'devalias.db';
-  static const version = 5;
+  static const version = 6;
   static Future<Database>? _database;
 
   static Future<Database> get instance async {
@@ -40,6 +40,17 @@ class GameDatabase {
         if (oldVersion < 5) {
           await _createDictionaryCacheTables(database);
         }
+        if (oldVersion < 6) {
+          await database.execute(
+            'ALTER TABLE completed_game ADD COLUMN sync_id TEXT',
+          );
+          await database.execute(
+            "UPDATE completed_game SET sync_id = 'legacy-' || id WHERE sync_id IS NULL",
+          );
+          await database.execute(
+            'CREATE UNIQUE INDEX completed_game_sync_id_idx ON completed_game(sync_id)',
+          );
+        }
       },
     );
   }
@@ -59,7 +70,8 @@ class GameDatabase {
       CREATE TABLE completed_game (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         payload TEXT NOT NULL,
-        completed_at INTEGER NOT NULL
+        completed_at INTEGER NOT NULL,
+        sync_id TEXT UNIQUE NOT NULL
       )
     ''');
   }

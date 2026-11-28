@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import Enum
 import re
 from typing import Annotated
@@ -21,6 +22,7 @@ from app.dictionary_repository import (
     update_word,
 )
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.player_sync_repository import add_games, read_snapshot, upsert_profile
 
 
 class HealthResponse(BaseModel):
@@ -118,6 +120,22 @@ class AuthResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserResponse
+
+
+class PlayerProfileRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=24)
+    avatar_id: str = Field(min_length=1, max_length=32)
+    updated_at: datetime
+
+
+class SyncedGameRequest(BaseModel):
+    client_game_id: str = Field(min_length=1, max_length=100)
+    payload: dict
+    completed_at: datetime
+
+
+class GamesUploadRequest(BaseModel):
+    games: list[SyncedGameRequest] = Field(max_length=500)
 
 
 class RegisterRequest(BaseModel):
@@ -277,6 +295,36 @@ def read_current_account(
 ) -> UserResponse:
     """Return the account represented by the supplied bearer token."""
     return _user_response(current_user)
+
+
+@app.put("/me/profile", status_code=status.HTTP_204_NO_CONTENT, tags=["sync"])
+def sync_profile(
+    payload: PlayerProfileRequest,
+    current_user: Annotated[dict, Depends(get_current_user)],
+) -> None:
+    with open_database() as connection:
+        upsert_profile(connection, current_user["id"], payload.model_dump())
+
+
+@app.post("/me/games", status_code=status.HTTP_204_NO_CONTENT, tags=["sync"])
+def upload_completed_games(
+    payload: GamesUploadRequest,
+    current_user: Annotated[dict, Depends(get_current_user)],
+) -> None:
+    with open_database() as connection:
+        add_games(
+            connection,
+            current_user["id"],
+            [game.model_dump() for game in payload.games],
+        )
+
+
+@app.get("/me/sync", tags=["sync"])
+def read_sync_snapshot(
+    current_user: Annotated[dict, Depends(get_current_user)],
+) -> dict:
+    with open_database() as connection:
+        return read_snapshot(connection, current_user["id"])
 
 
 @app.get("/categories", response_model=list[CategoryResponse], tags=["dictionary"])
