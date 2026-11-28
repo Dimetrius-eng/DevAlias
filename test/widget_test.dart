@@ -355,7 +355,9 @@ void main() {
     await tester.pumpWidget(const DevAliasApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Історія ігор'));
+    final historyButton = find.text('Історія ігор');
+    await tester.ensureVisible(historyButton);
+    await tester.tap(historyButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Історія ігор'), findsOneWidget);
@@ -371,7 +373,9 @@ void main() {
     await tester.pumpWidget(const DevAliasApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Статистика'));
+    final statisticsButton = find.text('Статистика');
+    await tester.ensureVisible(statisticsButton);
+    await tester.tap(statisticsButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Ваш прогрес'), findsOneWidget);
