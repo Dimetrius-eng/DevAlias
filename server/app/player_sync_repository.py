@@ -53,6 +53,26 @@ def read_snapshot(connection: psycopg.Connection[Any], user_id: int) -> dict[str
     return {"profile": profile, "games": games, "statistics": _statistics(games)}
 
 
+def leaderboard(connection: psycopg.Connection[Any], limit: int) -> list[dict[str, Any]]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT COALESCE(profiles.display_name, users.display_name) AS display_name,
+                   COUNT(games.id) AS games_played,
+                   COALESCE(SUM((SELECT COUNT(*) FROM jsonb_array_elements(games.payload->'history') item WHERE item->>'outcome' = 'guessed')), 0) AS guessed_words
+            FROM app_users users
+            LEFT JOIN player_profiles profiles ON profiles.user_id = users.id
+            LEFT JOIN completed_games games ON games.user_id = users.id
+            GROUP BY users.id, profiles.display_name
+            HAVING COUNT(games.id) > 0
+            ORDER BY guessed_words DESC, games_played DESC, display_name ASC
+            LIMIT %s
+            """,
+            (limit,),
+        )
+        return list(cursor.fetchall())
+
+
 def _statistics(games: list[dict[str, Any]]) -> dict[str, int]:
     guessed = skipped = 0
     for game in games:
