@@ -37,14 +37,63 @@ uvicorn app.main:app --reload
   із фільтрами. Допустимі складності: `easy`, `medium`, `hard`.
 - `GET /words` — усі затверджені слова для синхронізації офлайн-кешу.
 
-Урок 29 додає локальні moderation-маршрути. До Уроку 33 вони не мають
-авторизації, тому використовуються лише під час розробки на вашому комп’ютері:
+Урок 29 додає moderation-маршрути. Починаючи з Уроку 33, вони потребують
+Bearer-токен користувача з роллю `moderator`:
 
 - `POST /words` — створює слово як `is_approved: false`;
 - `PATCH /words/{source_id}` — редагує термін, складність або категорії;
 - `GET /moderation/words` — показує очікуючі слова;
 - `PATCH /words/{source_id}/moderation` з `{ "approved": true }` — схвалює
   слово для публічного `GET /words/random`.
+
+## Облікові записи та авторизація
+
+Урок 33 додає три маршрути:
+
+- `POST /auth/register` — створює звичайного гравця й одразу повертає токен;
+- `POST /auth/login` — перевіряє email і пароль та повертає новий токен;
+- `GET /auth/me` — повертає дані поточного користувача за заголовком
+  `Authorization: Bearer <token>`.
+
+Пароль ніколи не зберігається у відкритому вигляді: сервер записує лише його
+Argon2-хеш. JWT має строк дії 30 хвилин; він підписаний секретом
+`DEVALIAS_JWT_SECRET`. Не зберігайте цей секрет у Git і задавайте різне довге
+випадкове значення для кожного розгорнутого сервера.
+
+### Разове оновлення наявної локальної БД
+
+Docker виконує файли `db/init` лише під час першого створення порожнього тому.
+Тому для вже створеної локальної БД один раз виконайте в папці `server`:
+
+```powershell
+Get-Content db\migrations\03-users.sql -Raw |
+  docker-compose exec -T postgres psql -v ON_ERROR_STOP=1 -U devalias -d devalias
+```
+
+Щоб сервер зберігав чинність токенів після перезапуску, у `server/.env` додайте
+власний секрет (не використовуйте приклад буквально):
+
+```powershell
+$secret = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
+Add-Content .env "`nDEVALIAS_JWT_SECRET=$secret"
+```
+
+Після цього запускайте API з цим файлом середовища:
+
+```powershell
+uvicorn app.main:app --env-file .env --host 0.0.0.0 --port 8000 --reload
+```
+
+Нові облікові записи мають роль `player`. Щоб у локальній розробці призначити
+першого модератора після його реєстрації, виконайте (підставте свій email):
+
+```powershell
+docker-compose exec postgres psql -U devalias -d devalias -c "UPDATE app_users SET role = 'moderator' WHERE email = 'you@example.com';"
+```
+
+Android-застосунок зберігає токен у захищеному сховищі ОС. Локальний HTTP
+допустимий лише для debug-перевірки в одній мережі; для реального сервера
+потрібен HTTPS, інакше токен може бути перехоплений.
 
 ## Підключення Android до локального API
 

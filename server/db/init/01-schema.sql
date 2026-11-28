@@ -1,5 +1,5 @@
 -- DevAlias dictionary schema.
--- Users, authorization and online games deliberately belong to later lessons.
+-- User accounts are added by db/migrations/03-users.sql for existing databases.
 
 CREATE TABLE IF NOT EXISTS categories (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

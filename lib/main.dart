@@ -7,6 +7,7 @@ import 'data/dictionary_cache.dart';
 import 'data/dictionary_sync_service.dart';
 import 'data/remote_dictionary_api.dart';
 import 'domain/saved_game.dart';
+import 'screens/account_page.dart';
 import 'screens/game_page.dart';
 import 'screens/game_history_page.dart';
 import 'screens/game_setup_page.dart';
@@ -17,6 +18,7 @@ import 'screens/server_dictionary_page.dart';
 import 'theme/app_theme.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const DevAliasApp());
 }
 
@@ -209,6 +211,12 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                     label: const Text('Продовжити гру'),
                   ),
                 ],
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => _openPage(context, const AccountPage()),
+                  icon: const Icon(Icons.account_circle_rounded),
+                  label: const Text('Обліковий запис'),
+                ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => _openPage(context, const ProfilePage()),

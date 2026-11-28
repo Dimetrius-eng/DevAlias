@@ -1,11 +1,14 @@
 from enum import Enum
+import re
 from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator, model_validator
 from psycopg.errors import UniqueViolation
 
 from app.database import open_database
+from app.auth_repository import create_user, get_user_by_email, get_user_by_id
 from app.dictionary_repository import (
     category_exists,
     create_word,
@@ -17,6 +20,7 @@ from app.dictionary_repository import (
     set_word_approval,
     update_word,
 )
+from app.security import create_access_token, decode_access_token, hash_password, verify_password
 
 
 class HealthResponse(BaseModel):
@@ -102,6 +106,117 @@ class ModerationRequest(BaseModel):
     approved: bool
 
 
+class UserResponse(BaseModel):
+    id: int
+    email: str
+    display_name: str
+    role: str
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: UserResponse
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    display_name: str = Field(min_length=1, max_length=24)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        email = value.strip().lower()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            raise ValueError("Enter a valid email address.")
+        return email
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_display_name(cls, value: str) -> str:
+        name = value.strip()
+        if not name:
+            raise ValueError("Display name cannot be blank.")
+        return name
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if not any(character.isalpha() for character in value) or not any(
+            character.isdigit() for character in value
+        ):
+            raise ValueError("Password must contain a letter and a number.")
+        return value
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return RegisterRequest.normalize_email(value)
+
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def _credentials_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _user_response(user: dict) -> UserResponse:
+    return UserResponse(
+        id=user["id"],
+        email=user["email"],
+        display_name=user["display_name"],
+        role=user["role"],
+    )
+
+
+def _auth_response(user: dict) -> AuthResponse:
+    token, expires_in = create_access_token(user)
+    return AuthResponse(
+        access_token=token,
+        expires_in=expires_in,
+        user=_user_response(user),
+    )
+
+
+def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> dict:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _credentials_error()
+    payload = decode_access_token(credentials.credentials)
+    if payload is None:
+        raise _credentials_error()
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise _credentials_error() from error
+    with open_database() as connection:
+        user = get_user_by_id(connection, user_id)
+    if user is None:
+        raise _credentials_error()
+    return user
+
+
+def require_moderator(
+    current_user: Annotated[dict, Depends(get_current_user)],
+) -> dict:
+    if current_user["role"] != "moderator":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Moderator role is required.")
+    return current_user
+
+
 app = FastAPI(
     title="DevAlias API",
     version="0.1.0",
@@ -122,6 +237,46 @@ def read_root() -> dict[str, str]:
 def read_health() -> HealthResponse:
     """Return an inexpensive status response for people and future clients."""
     return HealthResponse(service="DevAlias API", status="ok")
+
+
+@app.post(
+    "/auth/register",
+    response_model=AuthResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["authentication"],
+)
+def register_account(payload: RegisterRequest) -> AuthResponse:
+    """Create a player account and immediately issue a short-lived token."""
+    try:
+        with open_database() as connection:
+            user = create_user(
+                connection,
+                email=payload.email,
+                display_name=payload.display_name,
+                password_hash=hash_password(payload.password),
+            )
+    except UniqueViolation as error:
+        raise HTTPException(status_code=409, detail="An account with this email already exists.") from error
+    return _auth_response(user)
+
+
+@app.post("/auth/login", response_model=AuthResponse, tags=["authentication"])
+def login_account(payload: LoginRequest) -> AuthResponse:
+    """Verify credentials and issue a new short-lived bearer token."""
+    with open_database() as connection:
+        user = get_user_by_email(connection, payload.email)
+    if user is None or not verify_password(payload.password, user["password_hash"]):
+        # A single message avoids revealing whether this email is registered.
+        raise HTTPException(status_code=401, detail="Incorrect email or password.")
+    return _auth_response(user)
+
+
+@app.get("/auth/me", response_model=UserResponse, tags=["authentication"])
+def read_current_account(
+    current_user: Annotated[dict, Depends(get_current_user)],
+) -> UserResponse:
+    """Return the account represented by the supplied bearer token."""
+    return _user_response(current_user)
 
 
 @app.get("/categories", response_model=list[CategoryResponse], tags=["dictionary"])
@@ -164,7 +319,10 @@ def read_dictionary_words() -> list[WordResponse]:
     status_code=status.HTTP_201_CREATED,
     tags=["moderation"],
 )
-def create_dictionary_word(payload: WordCreateRequest) -> ModerationWordResponse:
+def create_dictionary_word(
+    payload: WordCreateRequest,
+    _: Annotated[dict, Depends(require_moderator)] = None,
+) -> ModerationWordResponse:
     """Create a new word in the pending moderation state."""
     try:
         with open_database() as connection:
@@ -183,7 +341,11 @@ def create_dictionary_word(payload: WordCreateRequest) -> ModerationWordResponse
 
 
 @app.patch("/words/{source_id}", response_model=ModerationWordResponse, tags=["moderation"])
-def edit_dictionary_word(source_id: str, payload: WordUpdateRequest) -> ModerationWordResponse:
+def edit_dictionary_word(
+    source_id: str,
+    payload: WordUpdateRequest,
+    _: Annotated[dict, Depends(require_moderator)] = None,
+) -> ModerationWordResponse:
     """Edit a pending or approved word without changing its moderation state."""
     changes = payload.model_dump(exclude_unset=True)
     if "difficulty" in changes:
@@ -203,8 +365,12 @@ def edit_dictionary_word(source_id: str, payload: WordUpdateRequest) -> Moderati
     response_model=ModerationWordResponse,
     tags=["moderation"],
 )
-def moderate_dictionary_word(source_id: str, payload: ModerationRequest) -> ModerationWordResponse:
-    """Publish or unpublish a word. Authorization is added in Lesson 33."""
+def moderate_dictionary_word(
+    source_id: str,
+    payload: ModerationRequest,
+    _: Annotated[dict, Depends(require_moderator)] = None,
+) -> ModerationWordResponse:
+    """Publish or unpublish a word as a moderator."""
     with open_database() as connection:
         word = set_word_approval(connection, source_id=source_id, approved=payload.approved)
     if word is None:
@@ -216,6 +382,7 @@ def moderate_dictionary_word(source_id: str, payload: ModerationRequest) -> Mode
 def read_words_for_moderation(
     approved: bool = False,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    _: Annotated[dict, Depends(require_moderator)] = None,
 ) -> list[ModerationWordResponse]:
     """List pending words by default so a local moderator can review them."""
     with open_database() as connection:

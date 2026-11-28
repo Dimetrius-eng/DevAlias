@@ -39,6 +39,7 @@ dependencies:
   sqflite: ^2.4.6
   path: ^1.9.1
   http: ^1.5.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
