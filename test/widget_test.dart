@@ -10,6 +10,7 @@ import 'package:devalias/domain/team.dart';
 import 'package:devalias/domain/word_category.dart';
 import 'package:devalias/main.dart';
 import 'package:devalias/screens/game_page.dart';
+import 'package:devalias/screens/account_page.dart';
 import 'package:devalias/screens/server_dictionary_page.dart';
 import 'package:devalias/theme/app_theme.dart';
 
@@ -24,6 +25,7 @@ void main() {
     expect(find.text('Нова гра'), findsOneWidget);
     expect(find.text('Історія ігор'), findsOneWidget);
     expect(find.text('Статистика'), findsOneWidget);
+    expect(find.text('Обліковий запис'), findsOneWidget);
     expect(find.text('Мій профіль'), findsOneWidget);
     expect(find.text('Серверний словник'), findsOneWidget);
     expect(find.text('Працює без інтернету'), findsOneWidget);
@@ -383,6 +385,16 @@ void main() {
 
     expect(find.text('Серверний словник'), findsOneWidget);
     expect(find.textContaining('Адресу API ще не задано'), findsOneWidget);
+    expect(find.textContaining('DEVALIAS_API_BASE_URL'), findsOneWidget);
+  });
+
+  testWidgets('Account page explains API setup when no server is configured', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: AccountPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Обліковий запис'), findsOneWidget);
     expect(find.textContaining('DEVALIAS_API_BASE_URL'), findsOneWidget);
   });
 
