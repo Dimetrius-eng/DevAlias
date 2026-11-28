@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/unfinished_game_store.dart';
 import 'data/dictionary_cache.dart';
@@ -15,6 +16,7 @@ import 'screens/game_history_page.dart';
 import 'screens/game_setup_page.dart';
 import 'screens/how_to_play_page.dart';
 import 'screens/profile_page.dart';
+import 'screens/privacy_policy_page.dart';
 import 'screens/statistics_page.dart';
 import 'screens/server_dictionary_page.dart';
 import 'theme/app_theme.dart';
@@ -33,6 +35,16 @@ class DevAliasApp extends StatelessWidget {
       title: 'DevAlias',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      locale: const Locale('uk'),
+      supportedLocales: const [Locale('uk')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: MediaQuery.of(context).textScaler
+              .clamp(minScaleFactor: 0.8, maxScaleFactor: 1.5),
+        ),
+        child: child!,
+      ),
       home: const DevAliasHomePage(),
     );
   }
@@ -171,7 +183,11 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _DevAliasLogo(),
+                Semantics(
+                  label: 'Логотип DevAlias',
+                  image: true,
+                  child: _DevAliasLogo(),
+                ),
                 const SizedBox(height: 24),
                 Text(
                   'DevAlias',
@@ -218,6 +234,13 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                   onPressed: () => _openPage(context, const AccountPage()),
                   icon: const Icon(Icons.account_circle_rounded),
                   label: const Text('Обліковий запис'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      _openPage(context, const PrivacyPolicyPage()),
+                  icon: const Icon(Icons.privacy_tip_rounded),
+                  label: const Text('Політика приватності'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
