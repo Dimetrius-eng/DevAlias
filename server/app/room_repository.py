@@ -22,3 +22,12 @@ def join_room(connection: psycopg.Connection[Any], code: str, user_id: int) -> d
             cursor.execute('INSERT INTO online_room_members(room_id,user_id) VALUES(%s,%s) ON CONFLICT DO NOTHING', (room['id'], user_id))
     connection.commit()
     return room
+
+
+def is_room_member(connection: psycopg.Connection[Any], code: str, user_id: int) -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            '''SELECT EXISTS(SELECT 1 FROM online_rooms rooms JOIN online_room_members members ON members.room_id=rooms.id WHERE rooms.invite_code=%s AND members.user_id=%s)''',
+            (code, user_id),
+        )
+        return cursor.fetchone()['exists']
