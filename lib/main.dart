@@ -9,6 +9,7 @@ import 'data/remote_dictionary_api.dart';
 import 'domain/saved_game.dart';
 import 'screens/account_page.dart';
 import 'screens/leaderboard_page.dart';
+import 'screens/online_rooms_page.dart';
 import 'screens/game_page.dart';
 import 'screens/game_history_page.dart';
 import 'screens/game_setup_page.dart';
@@ -217,6 +218,12 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                   onPressed: () => _openPage(context, const AccountPage()),
                   icon: const Icon(Icons.account_circle_rounded),
                   label: const Text('Обліковий запис'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => _openPage(context, const OnlineRoomsPage()),
+                  icon: const Icon(Icons.meeting_room_rounded),
+                  label: const Text('Онлайн-кімната'),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(

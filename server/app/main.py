@@ -23,6 +23,7 @@ from app.dictionary_repository import (
 )
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.player_sync_repository import add_games, leaderboard, read_snapshot, upsert_profile
+from app.room_repository import create_room, join_room
 
 
 class HealthResponse(BaseModel):
@@ -142,6 +143,13 @@ class LeaderboardEntry(BaseModel):
     display_name: str
     games_played: int
     guessed_words: int
+
+class RoomResponse(BaseModel):
+    invite_code: str
+    status: str
+
+class JoinRoomRequest(BaseModel):
+    invite_code: str = Field(min_length=6, max_length=8)
 
 
 class RegisterRequest(BaseModel):
@@ -337,6 +345,16 @@ def read_sync_snapshot(
 def read_leaderboard(limit: Annotated[int, Query(ge=1, le=100)] = 20) -> list[LeaderboardEntry]:
     with open_database() as connection:
         return [LeaderboardEntry(**entry) for entry in leaderboard(connection, limit)]
+
+@app.post('/rooms', response_model=RoomResponse, status_code=201, tags=['rooms'])
+def create_online_room(current_user: Annotated[dict, Depends(get_current_user)]) -> RoomResponse:
+    with open_database() as connection: return RoomResponse(**create_room(connection,current_user['id']))
+
+@app.post('/rooms/join', response_model=RoomResponse, tags=['rooms'])
+def join_online_room(payload: JoinRoomRequest, current_user: Annotated[dict, Depends(get_current_user)]) -> RoomResponse:
+    with open_database() as connection: room=join_room(connection,payload.invite_code.upper(),current_user['id'])
+    if room is None: raise HTTPException(status_code=404, detail='Waiting room was not found.')
+    return RoomResponse(**room)
 
 
 @app.get("/categories", response_model=list[CategoryResponse], tags=["dictionary"])
