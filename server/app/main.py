@@ -22,7 +22,7 @@ from app.dictionary_repository import (
     update_word,
 )
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
-from app.player_sync_repository import add_games, read_snapshot, upsert_profile
+from app.player_sync_repository import add_games, leaderboard, read_snapshot, upsert_profile
 
 
 class HealthResponse(BaseModel):
@@ -136,6 +136,12 @@ class SyncedGameRequest(BaseModel):
 
 class GamesUploadRequest(BaseModel):
     games: list[SyncedGameRequest] = Field(max_length=500)
+
+
+class LeaderboardEntry(BaseModel):
+    display_name: str
+    games_played: int
+    guessed_words: int
 
 
 class RegisterRequest(BaseModel):
@@ -325,6 +331,12 @@ def read_sync_snapshot(
 ) -> dict:
     with open_database() as connection:
         return read_snapshot(connection, current_user["id"])
+
+
+@app.get("/leaderboard", response_model=list[LeaderboardEntry], tags=["leaderboard"])
+def read_leaderboard(limit: Annotated[int, Query(ge=1, le=100)] = 20) -> list[LeaderboardEntry]:
+    with open_database() as connection:
+        return [LeaderboardEntry(**entry) for entry in leaderboard(connection, limit)]
 
 
 @app.get("/categories", response_model=list[CategoryResponse], tags=["dictionary"])
