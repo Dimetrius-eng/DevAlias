@@ -3,7 +3,7 @@ from enum import Enum
 import re
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator, model_validator
 from psycopg.errors import UniqueViolation
@@ -23,7 +23,7 @@ from app.dictionary_repository import (
 )
 from app.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.player_sync_repository import add_games, leaderboard, read_snapshot, upsert_profile
-from app.room_repository import create_room, join_room
+from app.room_repository import create_room, is_room_member, join_room
 
 
 class HealthResponse(BaseModel):
@@ -255,6 +255,14 @@ app = FastAPI(
     description="The future server API for the DevAlias IT terminology game.",
 )
 
+_room_connections: dict[str, set[WebSocket]] = {}
+
+
+async def _broadcast(room_code: str, message: dict, sender: WebSocket | None = None) -> None:
+    for connection in list(_room_connections.get(room_code, set())):
+        if connection is not sender:
+            await connection.send_json(message)
+
 
 @app.get("/", tags=["service"])
 def read_root() -> dict[str, str]:
@@ -355,6 +363,38 @@ def join_online_room(payload: JoinRoomRequest, current_user: Annotated[dict, Dep
     with open_database() as connection: room=join_room(connection,payload.invite_code.upper(),current_user['id'])
     if room is None: raise HTTPException(status_code=404, detail='Waiting room was not found.')
     return RoomResponse(**room)
+
+
+@app.websocket('/ws/rooms/{invite_code}')
+async def room_socket(websocket: WebSocket, invite_code: str, token: str) -> None:
+    payload = decode_access_token(token)
+    if payload is None:
+        await websocket.close(code=1008)
+        return
+    try:
+        user_id = int(payload['sub'])
+    except (KeyError, TypeError, ValueError):
+        await websocket.close(code=1008)
+        return
+    with open_database() as connection:
+        allowed = is_room_member(connection, invite_code.upper(), user_id)
+    if not allowed:
+        await websocket.close(code=1008)
+        return
+    room_code = invite_code.upper()
+    await websocket.accept()
+    _room_connections.setdefault(room_code, set()).add(websocket)
+    await _broadcast(room_code, {'type': 'player_joined', 'user_id': user_id}, websocket)
+    try:
+        while True:
+            event = await websocket.receive_json()
+            if isinstance(event, dict) and event.get('type') in {'game_state', 'round_started', 'round_finished'}:
+                await _broadcast(room_code, event, websocket)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        _room_connections.get(room_code, set()).discard(websocket)
+        await _broadcast(room_code, {'type': 'player_left', 'user_id': user_id})
 
 
 @app.get("/categories", response_model=list[CategoryResponse], tags=["dictionary"])
