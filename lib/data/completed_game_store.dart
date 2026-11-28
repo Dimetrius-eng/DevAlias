@@ -7,6 +7,13 @@ import 'game_database.dart';
 abstract interface class CompletedGameStore {
   Future<void> save(CompletedGame game);
   Future<List<CompletedGame>> loadAll();
+  Future<List<StoredCompletedGame>> loadForSync();
+}
+
+class StoredCompletedGame {
+  const StoredCompletedGame({required this.game, required this.syncId});
+  final CompletedGame game;
+  final String syncId;
 }
 
 CompletedGameStore createCompletedGameStore() {
@@ -24,6 +31,8 @@ class SqliteCompletedGameStore implements CompletedGameStore {
     await database.insert(_tableName, {
       'payload': jsonEncode(game.toJson()),
       'completed_at': game.completedAt.millisecondsSinceEpoch,
+      'sync_id':
+          'game-${DateTime.now().microsecondsSinceEpoch}-${game.firstTeamScore}-${game.secondTeamScore}',
     });
   }
 
@@ -32,6 +41,20 @@ class SqliteCompletedGameStore implements CompletedGameStore {
     final database = await GameDatabase.instance;
     final rows = await database.query(_tableName, orderBy: 'completed_at DESC');
     return rows.map(_gameFromRow).toList(growable: false);
+  }
+
+  @override
+  Future<List<StoredCompletedGame>> loadForSync() async {
+    final database = await GameDatabase.instance;
+    final rows = await database.query(_tableName, orderBy: 'completed_at DESC');
+    return rows
+        .map(
+          (row) => StoredCompletedGame(
+            game: _gameFromRow(row),
+            syncId: row['sync_id'] as String,
+          ),
+        )
+        .toList(growable: false);
   }
 
   CompletedGame _gameFromRow(Map<String, Object?> row) {
@@ -53,6 +76,9 @@ class _NoOpCompletedGameStore implements CompletedGameStore {
 
   @override
   Future<List<CompletedGame>> loadAll() async => const [];
+
+  @override
+  Future<List<StoredCompletedGame>> loadForSync() async => const [];
 
   @override
   Future<void> save(CompletedGame game) async {}
