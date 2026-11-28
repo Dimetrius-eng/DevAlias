@@ -53,14 +53,19 @@ class _OnlineRoomsPageState extends State<OnlineRoomsPage> {
             body: body == null ? null : jsonEncode(body),
           )
           .timeout(const Duration(seconds: 10));
-      if (response.statusCode < 200 || response.statusCode >= 300)
+      if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception('HTTP ${response.statusCode}');
+      }
       final value = jsonDecode(response.body) as Map<String, dynamic>;
       setState(() => _result = 'Код кімнати: ${value['invite_code']}');
     } on Object catch (error) {
-      if (mounted) setState(() => _error = 'Не вдалося підключитися: $error');
+      if (mounted) {
+        setState(() => _error = 'Не вдалося підключитися: $error');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
