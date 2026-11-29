@@ -66,6 +66,9 @@ class DevAliasHomePage extends StatefulWidget {
 
 class _DevAliasHomePageState extends State<DevAliasHomePage>
     with TickerProviderStateMixin, WidgetsBindingObserver {
+  static const _ambientTimeline = Duration(days: 3650);
+  static const _ambientCycleSeconds = 12;
+
   final _unfinishedGameStore = createUnfinishedGameStore();
   SavedGame? _savedGame;
   Timer? _syncRetryTimer;
@@ -85,7 +88,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
     );
     _ambientController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 12),
+      duration: _ambientTimeline,
     );
     _pulseController = AnimationController(
       vsync: this,
@@ -94,7 +97,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
     WidgetsBinding.instance.addObserver(this);
     _loadSavedGame();
     _synchronizeDictionaryInBackground();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _playHomeEntrance());
+    _scheduleInitialEntrance();
   }
 
   @override
@@ -113,9 +116,19 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
       _ambientController.stop();
       _pulseController.stop();
     } else {
-      _ambientController.repeat();
+      if (_ambientController.isCompleted) {
+        _ambientController.reset();
+      }
+      _ambientController.forward();
       _pulseController.repeat(reverse: true);
     }
+  }
+
+  void _scheduleInitialEntrance() {
+    WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 280));
+      _playHomeEntrance();
+    });
   }
 
   @override
@@ -248,7 +261,12 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: _HomeBackdrop(progress: _ambientController.value),
+                    child: _HomeBackdrop(
+                      progress:
+                          _ambientController.value *
+                          _ambientTimeline.inSeconds /
+                          _ambientCycleSeconds,
+                    ),
                   ),
                   Positioned(
                     top: 12,
