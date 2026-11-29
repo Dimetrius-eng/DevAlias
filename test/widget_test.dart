@@ -23,10 +23,12 @@ void main() {
 
     expect(find.text('DevAlias'), findsOneWidget);
     expect(find.text('Нова гра'), findsOneWidget);
-    expect(find.text('Працює без інтернету'), findsOneWidget);
+    expect(find.text('Dimetrius'), findsOneWidget);
+    expect(find.text('ENGINE'), findsOneWidget);
+    expect(find.text('Працює без інтернету'), findsNothing);
+    expect(find.text('Пояснюй IT-слова. Вгадуй. Перемагай.'), findsNothing);
     expect(find.text('Ще можливості'), findsOneWidget);
     expect(find.text('Історія ігор'), findsNothing);
-    expect(find.byIcon(Icons.terminal_rounded), findsOneWidget);
     expect(
       tester
           .widget<MaterialApp>(find.byType(MaterialApp))

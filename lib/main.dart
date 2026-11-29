@@ -193,60 +193,60 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
               ),
             );
           },
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: IconButton.filledTonal(
-                    tooltip: 'Обліковий запис',
-                    onPressed: () => _openPage(context, const AccountPage()),
-                    icon: const Icon(Icons.person_outline_rounded),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Semantics(
-                  label: 'Логотип DevAlias',
-                  image: true,
-                  child: _DevAliasLogo(),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  'DevAlias',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Пояснюй IT-слова. Вгадуй. Перемагай.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                ),
-                const SizedBox(height: 14),
-                const _OfflinePill(),
-                const SizedBox(height: 42),
-                FilledButton.icon(
-                  onPressed: () => _openPage(context, const GameSetupPage()),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Нова гра'),
-                ),
-                if (_savedGame != null) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _continueGame,
-                    icon: const Icon(Icons.play_circle_outline_rounded),
-                    label: const Text('Продовжити гру'),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SizedBox(
+              height: constraints.maxHeight,
+              child: Stack(
+                children: [
+                  const Positioned.fill(child: _HomeBackdrop()),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: IconButton.filledTonal(
+                            tooltip: 'Обліковий запис',
+                            onPressed: () =>
+                                _openPage(context, const AccountPage()),
+                            icon: const Icon(Icons.person_outline_rounded),
+                          ),
+                        ),
+                        const Spacer(flex: 2),
+                        Semantics(
+                          label: 'Логотип DevAlias',
+                          image: true,
+                          child: _BrandHero(),
+                        ),
+                        const Spacer(flex: 3),
+                        FilledButton.icon(
+                          onPressed: () =>
+                              _openPage(context, const GameSetupPage()),
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('Нова гра'),
+                        ),
+                        if (_savedGame != null) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _continueGame,
+                            icon: const Icon(Icons.play_circle_outline_rounded),
+                            label: const Text('Продовжити гру'),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
+                        TextButton.icon(
+                          onPressed: _openMoreMenu,
+                          icon: const Icon(Icons.grid_view_rounded),
+                          label: const Text('Ще можливості'),
+                        ),
+                        const SizedBox(height: 16),
+                        const _CompanyMark(),
+                      ],
+                    ),
                   ),
                 ],
-                const SizedBox(height: 16),
-                TextButton.icon(
-                  onPressed: _openMoreMenu,
-                  icon: const Icon(Icons.grid_view_rounded),
-                  label: const Text('Ще можливості'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -255,35 +255,184 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
   }
 }
 
-class _OfflinePill extends StatelessWidget {
-  const _OfflinePill();
+class _BrandHero extends StatelessWidget {
+  const _BrandHero();
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.primary;
-    return Center(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .13),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.offline_bolt_rounded, size: 17, color: color),
-              const SizedBox(width: 7),
-              Text(
-                'Працює без інтернету',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 230,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size.square(218),
+            painter: _CodeMarkPainter(scheme.primary.withValues(alpha: .23)),
           ),
+          Text(
+            'DevAlias',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontSize: 46,
+              letterSpacing: -1.8,
+              color: Colors.white,
+              shadows: const [Shadow(color: Color(0x99000000), blurRadius: 12)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompanyMark extends StatelessWidget {
+  const _CompanyMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurface
+        .withValues(alpha: .56);
+    return Center(
+      child: Semantics(
+        label: 'Dimetrius Engine',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'ENGINE',
+              style: TextStyle(
+                color: color,
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 3,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              'Dimetrius',
+              style: TextStyle(
+                color: color,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.7,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _HomeBackdrop extends StatelessWidget {
+  const _HomeBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: CustomPaint(
+        painter: _HomeBackdropPainter(
+          primary: Theme.of(context).colorScheme.primary,
+          accent: Theme.of(context).colorScheme.secondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeBackdropPainter extends CustomPainter {
+  const _HomeBackdropPainter({required this.primary, required this.accent});
+
+  final Color primary;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final faint = Paint()..color = primary.withValues(alpha: .08);
+    final line = Paint()
+      ..color = primary.withValues(alpha: .15)
+      ..strokeWidth = 1.3
+      ..style = PaintingStyle.stroke;
+    final accentPaint = Paint()..color = accent.withValues(alpha: .14);
+    canvas.drawCircle(Offset(size.width * .1, size.height * .18), 26, faint);
+    canvas.drawCircle(
+      Offset(size.width * .9, size.height * .29),
+      14,
+      accentPaint,
+    );
+    canvas.drawLine(
+      Offset(0, size.height * .45),
+      Offset(size.width * .2, size.height * .39),
+      line,
+    );
+    canvas.drawLine(
+      Offset(size.width * .79, size.height * .57),
+      Offset(size.width, size.height * .51),
+      line,
+    );
+    canvas.drawCircle(Offset(size.width * .08, size.height * .39), 4, faint);
+    canvas.drawCircle(Offset(size.width * .82, size.height * .58), 4, faint);
+    final arcRect = Rect.fromCenter(
+      center: Offset(size.width * .5, size.height * 1.14),
+      width: size.width * 1.22,
+      height: size.width * 1.22,
+    );
+    canvas.drawArc(arcRect, 3.55, 2.15, false, line..strokeWidth = 2.2);
+  }
+
+  @override
+  bool shouldRepaint(_HomeBackdropPainter oldDelegate) =>
+      oldDelegate.primary != primary || oldDelegate.accent != accent;
+}
+
+class _CodeMarkPainter extends CustomPainter {
+  const _CodeMarkPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = size.width * .075
+      ..strokeCap = StrokeCap.square
+      ..style = PaintingStyle.stroke;
+    final middle = size.width / 2;
+    final top = size.height * .2;
+    final bottom = size.height * .8;
+    final left = size.width * .2;
+    final right = size.width * .8;
+    canvas.drawLine(
+      Offset(size.width * .39, top),
+      Offset(left, size.height / 2),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(left, size.height / 2),
+      Offset(size.width * .39, bottom),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width * .61, top),
+      Offset(right, size.height / 2),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(right, size.height / 2),
+      Offset(size.width * .61, bottom),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(middle + 14, top - 8),
+      Offset(middle - 14, bottom + 8),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CodeMarkPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _MoreMenu extends StatelessWidget {
@@ -390,29 +539,6 @@ class _MenuTile extends StatelessWidget {
       title: Text(label),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
-    );
-  }
-}
-
-class _DevAliasLogo extends StatelessWidget {
-  const _DevAliasLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 112,
-        height: 112,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary,
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: const Icon(
-          Icons.terminal_rounded,
-          color: Colors.white,
-          size: 64,
-        ),
-      ),
     );
   }
 }
