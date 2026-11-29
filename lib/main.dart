@@ -81,7 +81,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
     super.initState();
     _introController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1250),
+      duration: const Duration(milliseconds: 1800),
     );
     _ambientController = AnimationController(
       vsync: this,
@@ -273,7 +273,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                         scale:
                             1 +
                             Curves.easeInOut.transform(_pulseController.value) *
-                                .05,
+                                .075,
                       ),
                     ),
                   ),
@@ -332,21 +332,23 @@ class _BrandHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Transform.scale(
-      scale: scale,
-      child: SizedBox(
-        height: 230,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: const Size.square(218),
-              painter: _CodeMarkPainter(
-                color: scheme.primary.withValues(alpha: .28),
-                progress: drawProgress,
+    return SizedBox(
+      height: 230,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size.square(218),
+            painter: _CodeMarkPainter(
+              color: scheme.primary.withValues(
+                alpha: .72 - (.42 * drawProgress),
               ),
+              progress: drawProgress,
             ),
-            Text(
+          ),
+          Transform.scale(
+            scale: scale,
+            child: Text(
               'DevAlias',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -360,8 +362,8 @@ class _BrandHero extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -470,7 +472,6 @@ class _HomeBackdropPainter extends CustomPainter {
       ..close();
     canvas.drawRect(Offset.zero & size, lower);
     canvas.drawPath(split, top);
-    final fullCanvas = Path()..addRect(Offset.zero & size);
     final logoSafeArea = Path()
       ..addRRect(
         RRect.fromRectAndRadius(
@@ -484,9 +485,7 @@ class _HomeBackdropPainter extends CustomPainter {
         ),
       );
     canvas.save();
-    canvas.clipPath(
-      Path.combine(PathOperation.difference, fullCanvas, logoSafeArea),
-    );
+    canvas.clipPath(split);
 
     final meteorPaint = Paint()
       ..strokeCap = StrokeCap.round
@@ -498,9 +497,9 @@ class _HomeBackdropPainter extends CustomPainter {
         Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
         cycle,
       )!;
-      final visibleLength = cycle < .62
+      final visibleLength = cycle < .68
           ? meteor.length
-          : meteor.length * (1 - (cycle - .62) / .38);
+          : meteor.length * (1 - (cycle - .68) / .32);
       final tailProgress = math.max(0.0, cycle - visibleLength);
       final tail = Offset.lerp(
         Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
@@ -520,17 +519,21 @@ class _HomeBackdropPainter extends CustomPainter {
       );
     }
 
-    for (var index = 0; index < 22; index++) {
+    for (var index = 0; index < 28; index++) {
       final seed = index * .173;
       final x = ((progress * (.72 + (index % 5) * .09) + seed) % 1.32) - .16;
       final y =
           .07 +
           ((index * .137) % .48) +
           math.sin((progress + seed) * math.pi * 2) * .024;
-      final radius = 2.2 + (index % 4) * .85;
+      final point = Offset(size.width * x, size.height * y);
+      if (logoSafeArea.contains(point)) {
+        continue;
+      }
+      final radius = 2 + (index % 4) * .75;
       final color = index % 5 == 0 ? accent : primary;
       canvas.drawCircle(
-        Offset(size.width * x, size.height * y),
+        point,
         radius,
         Paint()..color = color.withValues(alpha: isDark ? .24 : .3),
       );
@@ -568,92 +571,92 @@ class _MeteorSpec {
 
 const _meteors = <_MeteorSpec>[
   _MeteorSpec(
-    start: Offset(-.24, .08),
-    end: Offset(1.18, .2),
+    start: Offset(-.3, .06),
+    end: Offset(1.3, .31),
     speed: 1.00,
     phase: .02,
-    length: .20,
+    length: .82,
     opacity: .44,
     width: 1.4,
   ),
   _MeteorSpec(
-    start: Offset(1.2, .12),
-    end: Offset(-.2, .24),
+    start: Offset(1.3, .1),
+    end: Offset(-.3, .37),
     speed: .83,
     phase: .36,
-    length: .16,
+    length: .76,
     opacity: .32,
     width: 1.1,
   ),
   _MeteorSpec(
-    start: Offset(-.2, .31),
-    end: Offset(.22, .56),
+    start: Offset(-.28, .48),
+    end: Offset(1.28, .18),
     speed: .92,
     phase: .62,
-    length: .19,
+    length: .8,
     opacity: .38,
     width: 1.3,
   ),
   _MeteorSpec(
-    start: Offset(1.17, .3),
-    end: Offset(.77, .58),
+    start: Offset(1.3, .49),
+    end: Offset(-.3, .2),
     speed: 1.15,
     phase: .12,
-    length: .17,
+    length: .73,
     opacity: .4,
     width: 1.5,
   ),
   _MeteorSpec(
-    start: Offset(-.18, .49),
-    end: Offset(.18, .35),
+    start: Offset(-.3, .26),
+    end: Offset(1.3, .54),
     speed: .74,
     phase: .78,
-    length: .23,
+    length: .85,
     opacity: .3,
     width: 1.0,
   ),
   _MeteorSpec(
-    start: Offset(1.18, .5),
-    end: Offset(.82, .29),
+    start: Offset(1.28, .28),
+    end: Offset(-.28, .55),
     speed: .96,
     phase: .52,
-    length: .21,
+    length: .79,
     opacity: .36,
     width: 1.2,
   ),
   _MeteorSpec(
-    start: Offset(-.24, .17),
-    end: Offset(.25, .04),
+    start: Offset(-.3, .13),
+    end: Offset(1.3, .07),
     speed: 1.22,
     phase: .21,
-    length: .14,
+    length: .7,
     opacity: .34,
     width: 1.0,
   ),
   _MeteorSpec(
-    start: Offset(1.2, .05),
-    end: Offset(.75, .21),
+    start: Offset(1.3, .42),
+    end: Offset(-.3, .12),
     speed: .88,
     phase: .68,
-    length: .18,
+    length: .77,
     opacity: .4,
     width: 1.3,
   ),
   _MeteorSpec(
-    start: Offset(-.2, .57),
-    end: Offset(.27, .48),
+    start: Offset(-.3, .54),
+    end: Offset(1.3, .39),
     speed: 1.08,
     phase: .44,
-    length: .15,
+    length: .81,
     opacity: .36,
     width: 1.1,
   ),
   _MeteorSpec(
-    start: Offset(1.16, .57),
-    end: Offset(.72, .47),
+    start: Offset(1.3, .58),
+    end: Offset(-.3, .44),
     speed: .79,
     phase: .9,
-    length: .22,
+    length: .84,
     opacity: .3,
     width: 1.0,
   ),
