@@ -81,15 +81,15 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
     super.initState();
     _introController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 720),
+      duration: const Duration(milliseconds: 1250),
     );
     _ambientController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 18),
+      duration: const Duration(seconds: 12),
     );
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3600),
+      duration: const Duration(milliseconds: 2800),
     );
     WidgetsBinding.instance.addObserver(this);
     _loadSavedGame();
@@ -273,7 +273,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                         scale:
                             1 +
                             Curves.easeInOut.transform(_pulseController.value) *
-                                .024,
+                                .05,
                       ),
                     ),
                   ),
@@ -470,58 +470,72 @@ class _HomeBackdropPainter extends CustomPainter {
       ..close();
     canvas.drawRect(Offset.zero & size, lower);
     canvas.drawPath(split, top);
-    final faint = Paint()
-      ..color = primary.withValues(alpha: isDark ? .13 : .17);
-    final line = Paint()
-      ..color = primary.withValues(alpha: isDark ? .28 : .34)
-      ..strokeWidth = 1.3
+    final fullCanvas = Path()..addRect(Offset.zero & size);
+    final logoSafeArea = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            size.width * .16,
+            size.height * .22,
+            size.width * .68,
+            size.height * .33,
+          ),
+          const Radius.circular(44),
+        ),
+      );
+    canvas.save();
+    canvas.clipPath(
+      Path.combine(PathOperation.difference, fullCanvas, logoSafeArea),
+    );
+
+    final meteorPaint = Paint()
+      ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    final accentPaint = Paint()..color = accent.withValues(alpha: .2);
-    final travelA = (progress * 1.28) % 1.28 - .14;
-    final travelB = (progress * 1.08 + .46) % 1.28 - .14;
-    final travelLine = (progress * 1.22 + .2) % 1.42 - .21;
-    canvas.drawCircle(
-      Offset(
-        size.width * travelA,
-        size.height * (.19 + math.sin(progress * math.pi * 2) * .035),
-      ),
-      26,
-      faint,
-    );
-    canvas.drawCircle(
-      Offset(
-        size.width * travelB,
-        size.height * (.34 + math.cos(progress * math.pi * 2) * .045),
-      ),
-      14,
-      accentPaint,
-    );
-    canvas.drawLine(
-      Offset(size.width * (travelLine - .18), size.height * .47),
-      Offset(size.width * travelLine, size.height * .41),
-      line,
-    );
-    canvas.drawLine(
-      Offset(size.width * (1.15 - travelLine), size.height * .43),
-      Offset(size.width * (.97 - travelLine), size.height * .37),
-      line,
-    );
-    canvas.drawCircle(
-      Offset(
-        size.width * ((progress * 1.7 + .08) % 1.3 - .15),
-        size.height * .43,
-      ),
-      4,
-      faint,
-    );
-    canvas.drawCircle(
-      Offset(
-        size.width * ((progress * 1.45 + .74) % 1.3 - .15),
-        size.height * .49,
-      ),
-      4,
-      faint,
-    );
+    for (final meteor in _meteors) {
+      final cycle = (progress * meteor.speed + meteor.phase) % 1;
+      final head = Offset.lerp(
+        Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
+        Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
+        cycle,
+      )!;
+      final visibleLength = cycle < .62
+          ? meteor.length
+          : meteor.length * (1 - (cycle - .62) / .38);
+      final tailProgress = math.max(0.0, cycle - visibleLength);
+      final tail = Offset.lerp(
+        Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
+        Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
+        tailProgress,
+      )!;
+      meteorPaint
+        ..color = primary.withValues(
+          alpha: isDark ? meteor.opacity : meteor.opacity + .08,
+        )
+        ..strokeWidth = meteor.width;
+      canvas.drawLine(tail, head, meteorPaint);
+      canvas.drawCircle(
+        head,
+        meteor.width * .7,
+        Paint()..color = meteorPaint.color,
+      );
+    }
+
+    for (var index = 0; index < 22; index++) {
+      final seed = index * .173;
+      final x = ((progress * (.72 + (index % 5) * .09) + seed) % 1.32) - .16;
+      final y =
+          .07 +
+          ((index * .137) % .48) +
+          math.sin((progress + seed) * math.pi * 2) * .024;
+      final radius = 2.2 + (index % 4) * .85;
+      final color = index % 5 == 0 ? accent : primary;
+      canvas.drawCircle(
+        Offset(size.width * x, size.height * y),
+        radius,
+        Paint()..color = color.withValues(alpha: isDark ? .24 : .3),
+      );
+    }
+    canvas.restore();
   }
 
   @override
@@ -531,6 +545,119 @@ class _HomeBackdropPainter extends CustomPainter {
       oldDelegate.isDark != isDark ||
       oldDelegate.progress != progress;
 }
+
+class _MeteorSpec {
+  const _MeteorSpec({
+    required this.start,
+    required this.end,
+    required this.speed,
+    required this.phase,
+    required this.length,
+    required this.opacity,
+    required this.width,
+  });
+
+  final Offset start;
+  final Offset end;
+  final double speed;
+  final double phase;
+  final double length;
+  final double opacity;
+  final double width;
+}
+
+const _meteors = <_MeteorSpec>[
+  _MeteorSpec(
+    start: Offset(-.24, .08),
+    end: Offset(1.18, .2),
+    speed: 1.00,
+    phase: .02,
+    length: .20,
+    opacity: .44,
+    width: 1.4,
+  ),
+  _MeteorSpec(
+    start: Offset(1.2, .12),
+    end: Offset(-.2, .24),
+    speed: .83,
+    phase: .36,
+    length: .16,
+    opacity: .32,
+    width: 1.1,
+  ),
+  _MeteorSpec(
+    start: Offset(-.2, .31),
+    end: Offset(.22, .56),
+    speed: .92,
+    phase: .62,
+    length: .19,
+    opacity: .38,
+    width: 1.3,
+  ),
+  _MeteorSpec(
+    start: Offset(1.17, .3),
+    end: Offset(.77, .58),
+    speed: 1.15,
+    phase: .12,
+    length: .17,
+    opacity: .4,
+    width: 1.5,
+  ),
+  _MeteorSpec(
+    start: Offset(-.18, .49),
+    end: Offset(.18, .35),
+    speed: .74,
+    phase: .78,
+    length: .23,
+    opacity: .3,
+    width: 1.0,
+  ),
+  _MeteorSpec(
+    start: Offset(1.18, .5),
+    end: Offset(.82, .29),
+    speed: .96,
+    phase: .52,
+    length: .21,
+    opacity: .36,
+    width: 1.2,
+  ),
+  _MeteorSpec(
+    start: Offset(-.24, .17),
+    end: Offset(.25, .04),
+    speed: 1.22,
+    phase: .21,
+    length: .14,
+    opacity: .34,
+    width: 1.0,
+  ),
+  _MeteorSpec(
+    start: Offset(1.2, .05),
+    end: Offset(.75, .21),
+    speed: .88,
+    phase: .68,
+    length: .18,
+    opacity: .4,
+    width: 1.3,
+  ),
+  _MeteorSpec(
+    start: Offset(-.2, .57),
+    end: Offset(.27, .48),
+    speed: 1.08,
+    phase: .44,
+    length: .15,
+    opacity: .36,
+    width: 1.1,
+  ),
+  _MeteorSpec(
+    start: Offset(1.16, .57),
+    end: Offset(.72, .47),
+    speed: .79,
+    phase: .9,
+    length: .22,
+    opacity: .3,
+    width: 1.0,
+  ),
+];
 
 class _CodeMarkPainter extends CustomPainter {
   const _CodeMarkPainter({required this.color, required this.progress});
