@@ -23,8 +23,8 @@ void main() {
 
     expect(find.text('DevAlias'), findsOneWidget);
     expect(find.text('Нова гра'), findsOneWidget);
-    expect(find.text('Dimetrius'), findsOneWidget);
-    expect(find.text('ENGINE'), findsOneWidget);
+    expect(find.text('DIMETRIUS'), findsOneWidget);
+    expect(find.text('engine'), findsOneWidget);
     expect(find.text('Працює без інтернету'), findsNothing);
     expect(find.text('Пояснюй IT-слова. Вгадуй. Перемагай.'), findsNothing);
     expect(find.text('Ще можливості'), findsOneWidget);
@@ -35,7 +35,7 @@ void main() {
           .theme
           ?.colorScheme
           .primary,
-      AppTheme.mint,
+      AppTheme.light.colorScheme.primary,
     );
 
     await tester.tap(find.text('Ще можливості'));

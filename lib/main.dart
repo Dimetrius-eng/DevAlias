@@ -199,27 +199,32 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
               child: Stack(
                 children: [
                   const Positioned.fill(child: _HomeBackdrop()),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 22),
+                  Positioned(
+                    top: 12,
+                    right: 24,
+                    child: IconButton.filledTonal(
+                      tooltip: 'Обліковий запис',
+                      onPressed: () => _openPage(context, const AccountPage()),
+                      icon: const Icon(Icons.person_outline_rounded),
+                    ),
+                  ),
+                  Positioned(
+                    top: constraints.maxHeight * .13,
+                    left: 24,
+                    right: 24,
+                    child: Semantics(
+                      label: 'Логотип DevAlias',
+                      image: true,
+                      child: const _BrandHero(),
+                    ),
+                  ),
+                  Positioned(
+                    top: constraints.maxHeight * .61,
+                    left: 24,
+                    right: 24,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: IconButton.filledTonal(
-                            tooltip: 'Обліковий запис',
-                            onPressed: () =>
-                                _openPage(context, const AccountPage()),
-                            icon: const Icon(Icons.person_outline_rounded),
-                          ),
-                        ),
-                        const Spacer(flex: 2),
-                        Semantics(
-                          label: 'Логотип DevAlias',
-                          image: true,
-                          child: _BrandHero(),
-                        ),
-                        const Spacer(flex: 3),
                         FilledButton.icon(
                           onPressed: () =>
                               _openPage(context, const GameSetupPage()),
@@ -234,16 +239,20 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                             label: const Text('Продовжити гру'),
                           ),
                         ],
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: _openMoreMenu,
                           icon: const Icon(Icons.grid_view_rounded),
                           label: const Text('Ще можливості'),
                         ),
-                        const SizedBox(height: 16),
-                        const _CompanyMark(),
                       ],
                     ),
+                  ),
+                  const Positioned(
+                    bottom: 18,
+                    left: 24,
+                    right: 24,
+                    child: _CompanyMark(),
                   ),
                 ],
               ),
@@ -276,7 +285,9 @@ class _BrandHero extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
               fontSize: 46,
               letterSpacing: -1.8,
-              color: Colors.white,
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : AppTheme.ink,
               shadows: const [Shadow(color: Color(0x99000000), blurRadius: 12)],
             ),
           ),
@@ -291,34 +302,46 @@ class _CompanyMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface
-        .withValues(alpha: .56);
+    final color = Theme.of(context).brightness == Brightness.dark
+        ? const Color(0xFF667095)
+        : const Color(0xFF536079);
     return Center(
       child: Semantics(
         label: 'Dimetrius Engine',
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'ENGINE',
-              style: TextStyle(
-                color: color,
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 3,
+        child: SizedBox(
+          width: 145,
+          height: 32,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Positioned(
+                bottom: 0,
+                child: Text(
+                  'DIMETRIUS',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -1,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 1),
-            Text(
-              'Dimetrius',
-              style: TextStyle(
-                color: color,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -.7,
+              Positioned(
+                top: 0,
+                right: 1,
+                child: Text(
+                  'engine',
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -.3,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -335,6 +358,7 @@ class _HomeBackdrop extends StatelessWidget {
         painter: _HomeBackdropPainter(
           primary: Theme.of(context).colorScheme.primary,
           accent: Theme.of(context).colorScheme.secondary,
+          isDark: Theme.of(context).brightness == Brightness.dark,
         ),
       ),
     );
@@ -342,19 +366,42 @@ class _HomeBackdrop extends StatelessWidget {
 }
 
 class _HomeBackdropPainter extends CustomPainter {
-  const _HomeBackdropPainter({required this.primary, required this.accent});
+  const _HomeBackdropPainter({
+    required this.primary,
+    required this.accent,
+    required this.isDark,
+  });
 
   final Color primary;
   final Color accent;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final faint = Paint()..color = primary.withValues(alpha: .08);
+    final top = Paint()
+      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFDDF5F0);
+    final lower = Paint()
+      ..color = isDark ? const Color(0xFF111935) : Colors.white;
+    final split = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height * .55)
+      ..quadraticBezierTo(
+        size.width * .5,
+        size.height * .68,
+        0,
+        size.height * .55,
+      )
+      ..close();
+    canvas.drawRect(Offset.zero & size, lower);
+    canvas.drawPath(split, top);
+    final faint = Paint()
+      ..color = primary.withValues(alpha: isDark ? .13 : .17);
     final line = Paint()
-      ..color = primary.withValues(alpha: .15)
+      ..color = primary.withValues(alpha: isDark ? .28 : .34)
       ..strokeWidth = 1.3
       ..style = PaintingStyle.stroke;
-    final accentPaint = Paint()..color = accent.withValues(alpha: .14);
+    final accentPaint = Paint()..color = accent.withValues(alpha: .2);
     canvas.drawCircle(Offset(size.width * .1, size.height * .18), 26, faint);
     canvas.drawCircle(
       Offset(size.width * .9, size.height * .29),
@@ -367,23 +414,19 @@ class _HomeBackdropPainter extends CustomPainter {
       line,
     );
     canvas.drawLine(
-      Offset(size.width * .79, size.height * .57),
-      Offset(size.width, size.height * .51),
+      Offset(size.width * .79, size.height * .43),
+      Offset(size.width, size.height * .37),
       line,
     );
     canvas.drawCircle(Offset(size.width * .08, size.height * .39), 4, faint);
-    canvas.drawCircle(Offset(size.width * .82, size.height * .58), 4, faint);
-    final arcRect = Rect.fromCenter(
-      center: Offset(size.width * .5, size.height * 1.14),
-      width: size.width * 1.22,
-      height: size.width * 1.22,
-    );
-    canvas.drawArc(arcRect, 3.55, 2.15, false, line..strokeWidth = 2.2);
+    canvas.drawCircle(Offset(size.width * .82, size.height * .45), 4, faint);
   }
 
   @override
   bool shouldRepaint(_HomeBackdropPainter oldDelegate) =>
-      oldDelegate.primary != primary || oldDelegate.accent != accent;
+      oldDelegate.primary != primary ||
+      oldDelegate.accent != accent ||
+      oldDelegate.isDark != isDark;
 }
 
 class _CodeMarkPainter extends CustomPainter {

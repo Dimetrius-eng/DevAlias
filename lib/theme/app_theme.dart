@@ -12,11 +12,12 @@ abstract final class AppTheme {
   static ThemeData get dark => _theme(Brightness.dark, ink);
 
   static ThemeData _theme(Brightness brightness, Color background) {
+    final isDark = brightness == Brightness.dark;
     final colors = ColorScheme.fromSeed(seedColor: mint, brightness: brightness)
         .copyWith(
-          primary: mint,
+          primary: isDark ? mint : const Color(0xFF007C68),
           secondary: coral,
-          surface: brightness == Brightness.dark ? surface : Colors.white,
+          surface: isDark ? surface : Colors.white,
         );
     return ThemeData(
       useMaterial3: true,
@@ -62,6 +63,7 @@ abstract final class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          foregroundColor: isDark ? ink : Colors.white,
           minimumSize: const Size.fromHeight(56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
@@ -76,6 +78,11 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(18),
           ),
           side: BorderSide(color: colors.primary.withValues(alpha: .5)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: isDark ? mint : const Color(0xFF006B5A),
         ),
       ),
     );
