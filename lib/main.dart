@@ -35,6 +35,8 @@ class DevAliasApp extends StatelessWidget {
       title: 'DevAlias',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.system,
       locale: const Locale('uk'),
       supportedLocales: const [Locale('uk')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
