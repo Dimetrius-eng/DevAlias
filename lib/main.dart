@@ -407,6 +407,9 @@ class _BrandHero extends StatelessWidget {
               color: scheme.primary.withValues(
                 alpha: .72 - (.42 * drawProgress),
               ),
+              maskColor: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF20365E)
+                  : const Color(0xFFEAF3FF),
               progress: drawProgress,
             ),
           ),
@@ -551,10 +554,8 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(split);
 
-    final meteorPaint = Paint()
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    for (final meteor in _meteors) {
+    for (var meteorIndex = 0; meteorIndex < _meteors.length; meteorIndex++) {
+      final meteor = _meteors[meteorIndex];
       final cycle = (progress * meteor.speed + meteor.phase) % 1;
       final head = Offset.lerp(
         Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
@@ -570,16 +571,14 @@ class _HomeBackdropPainter extends CustomPainter {
         Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
         tailProgress,
       )!;
-      meteorPaint
-        ..color = primary.withValues(
+      _paintCodeStream(
+        canvas: canvas,
+        tail: tail,
+        head: head,
+        streamIndex: meteorIndex,
+        color: primary.withValues(
           alpha: isDark ? meteor.opacity + .1 : meteor.opacity + .16,
-        )
-        ..strokeWidth = meteor.width;
-      canvas.drawLine(tail, head, meteorPaint);
-      canvas.drawCircle(
-        head,
-        meteor.width * .7,
-        Paint()..color = meteorPaint.color,
+        ),
       );
     }
 
@@ -603,6 +602,48 @@ class _HomeBackdropPainter extends CustomPainter {
       );
     }
     canvas.restore();
+  }
+
+  void _paintCodeStream({
+    required Canvas canvas,
+    required Offset tail,
+    required Offset head,
+    required int streamIndex,
+    required Color color,
+  }) {
+    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;';
+    final delta = head - tail;
+    final distance = delta.distance;
+    if (distance < 12) {
+      return;
+    }
+    final glyphCount = math.min(34, math.max(7, (distance / 18).floor()));
+    final angle = math.atan2(delta.dy, delta.dx);
+    final changingSeed = (progress * 26).floor();
+    for (var glyphIndex = 0; glyphIndex < glyphCount; glyphIndex++) {
+      final fraction = glyphCount == 1 ? .5 : glyphIndex / (glyphCount - 1);
+      final point = Offset.lerp(tail, head, fraction)!;
+      final character =
+          characters[(changingSeed + streamIndex * 17 + glyphIndex * 11) %
+              characters.length];
+      final painter = TextPainter(
+        text: TextSpan(
+          text: character,
+          style: TextStyle(
+            color: color,
+            fontSize: 8.5 + (streamIndex % 3),
+            fontWeight: FontWeight.w700,
+            fontFamily: 'monospace',
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(point.dx, point.dy);
+      canvas.rotate(angle);
+      painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+      canvas.restore();
+    }
   }
 
   @override
@@ -727,9 +768,14 @@ const _meteors = <_MeteorSpec>[
 ];
 
 class _CodeMarkPainter extends CustomPainter {
-  const _CodeMarkPainter({required this.color, required this.progress});
+  const _CodeMarkPainter({
+    required this.color,
+    required this.maskColor,
+    required this.progress,
+  });
 
   final Color color;
+  final Color maskColor;
   final double progress;
 
   @override
@@ -768,16 +814,24 @@ class _CodeMarkPainter extends CustomPainter {
         continue;
       }
       final metric = paths[index].computeMetrics().first;
+      final visiblePath = metric.extractPath(0, metric.length * visiblePart);
       canvas.drawPath(
-        metric.extractPath(0, metric.length * visiblePart),
-        paint,
+        visiblePath,
+        Paint()
+          ..color = maskColor
+          ..strokeWidth = size.width * .098
+          ..strokeCap = StrokeCap.square
+          ..style = PaintingStyle.stroke,
       );
+      canvas.drawPath(visiblePath, paint);
     }
   }
 
   @override
   bool shouldRepaint(_CodeMarkPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.progress != progress;
+      oldDelegate.color != color ||
+      oldDelegate.maskColor != maskColor ||
+      oldDelegate.progress != progress;
 }
 
 class _MoreMenu extends StatelessWidget {
