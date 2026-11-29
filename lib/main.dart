@@ -375,9 +375,9 @@ class _BrandHero extends StatelessWidget {
                 color: Theme.of(context).brightness == Brightness.dark
                     ? Colors.white
                     : AppTheme.ink,
-                shadows: const [
-                  Shadow(color: Color(0x99000000), blurRadius: 12),
-                ],
+                shadows: Theme.of(context).brightness == Brightness.dark
+                    ? const [Shadow(color: Color(0x99000000), blurRadius: 12)]
+                    : null,
               ),
             ),
           ),
