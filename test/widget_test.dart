@@ -15,7 +15,7 @@ import 'package:devalias/screens/server_dictionary_page.dart';
 import 'package:devalias/theme/app_theme.dart';
 
 void main() {
-  testWidgets('DevAlias start screen displays its menu', (
+  testWidgets('DevAlias start screen keeps the primary action focused', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const DevAliasApp());
@@ -23,13 +23,9 @@ void main() {
 
     expect(find.text('DevAlias'), findsOneWidget);
     expect(find.text('Нова гра'), findsOneWidget);
-    expect(find.text('Історія ігор'), findsOneWidget);
-    expect(find.text('Статистика'), findsOneWidget);
-    expect(find.text('Обліковий запис'), findsOneWidget);
-    expect(find.text('Мій профіль'), findsOneWidget);
-    expect(find.text('Серверний словник'), findsOneWidget);
     expect(find.text('Працює без інтернету'), findsOneWidget);
-    expect(find.text('Як грати'), findsOneWidget);
+    expect(find.text('Ще можливості'), findsOneWidget);
+    expect(find.text('Історія ігор'), findsNothing);
     expect(find.byIcon(Icons.terminal_rounded), findsOneWidget);
     expect(
       tester
@@ -37,8 +33,15 @@ void main() {
           .theme
           ?.colorScheme
           .primary,
-      AppTheme.primary,
+      AppTheme.mint,
     );
+
+    await tester.tap(find.text('Ще можливості'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Мій профіль'), findsOneWidget);
+    expect(find.text('Серверний словник'), findsOneWidget);
+    expect(find.text('Як грати'), findsOneWidget);
   });
 
   testWidgets('New game page lets a player choose round duration', (
@@ -341,6 +344,8 @@ void main() {
     await tester.pumpWidget(const DevAliasApp());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Ще можливості'));
+    await tester.pumpAndSettle();
     final rulesButton = find.text('Як грати');
     await tester.ensureVisible(rulesButton);
     await tester.tap(rulesButton);
@@ -355,6 +360,8 @@ void main() {
     await tester.pumpWidget(const DevAliasApp());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Ще можливості'));
+    await tester.pumpAndSettle();
     final historyButton = find.text('Історія ігор');
     await tester.ensureVisible(historyButton);
     await tester.tap(historyButton);
@@ -373,6 +380,8 @@ void main() {
     await tester.pumpWidget(const DevAliasApp());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Ще можливості'));
+    await tester.pumpAndSettle();
     final statisticsButton = find.text('Статистика');
     await tester.ensureVisible(statisticsButton);
     await tester.tap(statisticsButton);
@@ -408,6 +417,8 @@ void main() {
     await tester.pumpWidget(const DevAliasApp());
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Ще можливості'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Мій профіль'));
     await tester.pumpAndSettle();
 

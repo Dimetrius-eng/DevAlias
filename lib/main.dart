@@ -144,6 +144,20 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
         .push(MaterialPageRoute<void>(builder: (context) => page));
   }
 
+  void _openMoreMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _MoreMenu(
+        onOpen: (page) {
+          Navigator.of(sheetContext).pop();
+          _openPage(context, page);
+        },
+      ),
+    );
+  }
+
   Future<void> _continueGame() async {
     final savedGame = _savedGame;
     if (savedGame == null) {
@@ -180,117 +194,202 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
             );
           },
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Обліковий запис',
+                    onPressed: () => _openPage(context, const AccountPage()),
+                    icon: const Icon(Icons.person_outline_rounded),
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Semantics(
                   label: 'Логотип DevAlias',
                   image: true,
                   child: _DevAliasLogo(),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 Text(
                   'DevAlias',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
-                  'IT-гра для команд і справжніх девелоперів',
+                  'Пояснюй IT-слова. Вгадуй. Перемагай.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.offline_bolt_rounded,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Працює без інтернету',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 48),
-                FilledButton(
+                const SizedBox(height: 14),
+                const _OfflinePill(),
+                const SizedBox(height: 42),
+                FilledButton.icon(
                   onPressed: () => _openPage(context, const GameSetupPage()),
-                  child: const Text('Нова гра'),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Нова гра'),
                 ),
                 if (_savedGame != null) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _continueGame,
-                    icon: const Icon(Icons.play_arrow_rounded),
+                    icon: const Icon(Icons.play_circle_outline_rounded),
                     label: const Text('Продовжити гру'),
                   ),
                 ],
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _openPage(context, const AccountPage()),
-                  icon: const Icon(Icons.account_circle_rounded),
-                  label: const Text('Обліковий запис'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      _openPage(context, const PrivacyPolicyPage()),
-                  icon: const Icon(Icons.privacy_tip_rounded),
-                  label: const Text('Політика приватності'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _openPage(context, const OnlineRoomsPage()),
-                  icon: const Icon(Icons.meeting_room_rounded),
-                  label: const Text('Онлайн-кімната'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _openPage(context, const LeaderboardPage()),
-                  icon: const Icon(Icons.emoji_events_rounded),
-                  label: const Text('Таблиця лідерів'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _openPage(context, const ProfilePage()),
-                  icon: const Icon(Icons.person_rounded),
-                  label: const Text('Мій профіль'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _openPage(context, const GameHistoryPage()),
-                  icon: const Icon(Icons.history_rounded),
-                  label: const Text('Історія ігор'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () => _openPage(context, const StatisticsPage()),
-                  icon: const Icon(Icons.insights_rounded),
-                  label: const Text('Статистика'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      _openPage(context, const ServerDictionaryPage()),
-                  icon: const Icon(Icons.cloud_sync_rounded),
-                  label: const Text('Серверний словник'),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () => _openPage(context, const HowToPlayPage()),
-                  child: const Text('Як грати'),
+                const SizedBox(height: 16),
+                TextButton.icon(
+                  onPressed: _openMoreMenu,
+                  icon: const Icon(Icons.grid_view_rounded),
+                  label: const Text('Ще можливості'),
                 ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OfflinePill extends StatelessWidget {
+  const _OfflinePill();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .13),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.offline_bolt_rounded, size: 17, color: color),
+              const SizedBox(width: 7),
+              Text(
+                'Працює без інтернету',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu({required this.onOpen});
+
+  final ValueChanged<Widget> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.onSurface.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Ще можливості',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Профіль, результати та гра з друзями.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 14),
+            _MenuTile(
+              icon: Icons.person_rounded,
+              label: 'Мій профіль',
+              onTap: () => onOpen(const ProfilePage()),
+            ),
+            _MenuTile(
+              icon: Icons.history_rounded,
+              label: 'Історія ігор',
+              onTap: () => onOpen(const GameHistoryPage()),
+            ),
+            _MenuTile(
+              icon: Icons.insights_rounded,
+              label: 'Статистика',
+              onTap: () => onOpen(const StatisticsPage()),
+            ),
+            _MenuTile(
+              icon: Icons.meeting_room_rounded,
+              label: 'Онлайн-кімната',
+              onTap: () => onOpen(const OnlineRoomsPage()),
+            ),
+            _MenuTile(
+              icon: Icons.emoji_events_rounded,
+              label: 'Таблиця лідерів',
+              onTap: () => onOpen(const LeaderboardPage()),
+            ),
+            _MenuTile(
+              icon: Icons.cloud_sync_rounded,
+              label: 'Серверний словник',
+              onTap: () => onOpen(const ServerDictionaryPage()),
+            ),
+            const Divider(height: 28),
+            _MenuTile(
+              icon: Icons.help_outline_rounded,
+              label: 'Як грати',
+              onTap: () => onOpen(const HowToPlayPage()),
+            ),
+            _MenuTile(
+              icon: Icons.privacy_tip_outlined,
+              label: 'Політика приватності',
+              onTap: () => onOpen(const PrivacyPolicyPage()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      title: Text(label),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
     );
   }
 }
