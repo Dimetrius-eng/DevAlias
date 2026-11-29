@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -27,7 +28,9 @@ void main() {
 }
 
 class DevAliasApp extends StatelessWidget {
-  const DevAliasApp({super.key});
+  const DevAliasApp({super.key, this.reduceMotion = false});
+
+  final bool reduceMotion;
 
   @override
   Widget build(BuildContext context) {
@@ -47,37 +50,81 @@ class DevAliasApp extends StatelessWidget {
         ),
         child: child!,
       ),
-      home: const DevAliasHomePage(),
+      home: DevAliasHomePage(forceReducedMotion: reduceMotion),
     );
   }
 }
 
 class DevAliasHomePage extends StatefulWidget {
-  const DevAliasHomePage({super.key});
+  const DevAliasHomePage({super.key, this.forceReducedMotion = false});
+
+  final bool forceReducedMotion;
 
   @override
   State<DevAliasHomePage> createState() => _DevAliasHomePageState();
 }
 
 class _DevAliasHomePageState extends State<DevAliasHomePage>
-    with WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _unfinishedGameStore = createUnfinishedGameStore();
   SavedGame? _savedGame;
   Timer? _syncRetryTimer;
   var _isSynchronizingDictionary = false;
+  late final AnimationController _introController;
+  late final AnimationController _ambientController;
+  late final AnimationController _pulseController;
+  var _reduceMotion = false;
+  var _animationModeInitialized = false;
 
   @override
   void initState() {
     super.initState();
+    _introController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 720),
+    );
+    _ambientController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    );
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    );
     WidgetsBinding.instance.addObserver(this);
     _loadSavedGame();
     _synchronizeDictionaryInBackground();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _playHomeEntrance());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion =
+        widget.forceReducedMotion ||
+        MediaQuery.maybeOf(context)?.disableAnimations == true;
+    if (_animationModeInitialized && _reduceMotion == reduceMotion) {
+      return;
+    }
+    _animationModeInitialized = true;
+    _reduceMotion = reduceMotion;
+    if (_reduceMotion) {
+      _introController.value = 1;
+      _ambientController.stop();
+      _pulseController.stop();
+    } else {
+      _ambientController.repeat();
+      _pulseController.repeat(reverse: true);
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _syncRetryTimer?.cancel();
+    _introController.dispose();
+    _ambientController.dispose();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -141,7 +188,15 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
 
   void _openPage(BuildContext context, Widget page) {
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (context) => page));
+        .push(MaterialPageRoute<void>(builder: (context) => page))
+        .then((_) => _playHomeEntrance());
+  }
+
+  void _playHomeEntrance() {
+    if (!mounted || _reduceMotion) {
+      return;
+    }
+    _introController.forward(from: 0);
   }
 
   void _openMoreMenu() {
@@ -174,31 +229,27 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
       ),
     );
     await _loadSavedGame();
+    _playHomeEntrance();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: TweenAnimationBuilder<double>(
-          duration: const Duration(milliseconds: 700),
-          curve: Curves.easeOutCubic,
-          tween: Tween(begin: 0, end: 1),
-          builder: (context, animationValue, child) {
-            return Opacity(
-              opacity: animationValue,
-              child: Transform.translate(
-                offset: Offset(0, 24 * (1 - animationValue)),
-                child: child,
-              ),
-            );
-          },
-          child: LayoutBuilder(
+        child: AnimatedBuilder(
+          animation: Listenable.merge([
+            _introController,
+            _ambientController,
+            _pulseController,
+          ]),
+          builder: (context, _) => LayoutBuilder(
             builder: (context, constraints) => SizedBox(
               height: constraints.maxHeight,
               child: Stack(
                 children: [
-                  const Positioned.fill(child: _HomeBackdrop()),
+                  Positioned.fill(
+                    child: _HomeBackdrop(progress: _ambientController.value),
+                  ),
                   Positioned(
                     top: 12,
                     right: 24,
@@ -215,7 +266,15 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                     child: Semantics(
                       label: 'Логотип DevAlias',
                       image: true,
-                      child: const _BrandHero(),
+                      child: _BrandHero(
+                        drawProgress: Curves.easeOutCubic.transform(
+                          _introController.value,
+                        ),
+                        scale:
+                            1 +
+                            Curves.easeInOut.transform(_pulseController.value) *
+                                .024,
+                      ),
                     ),
                   ),
                   Positioned(
@@ -265,33 +324,44 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
 }
 
 class _BrandHero extends StatelessWidget {
-  const _BrandHero();
+  const _BrandHero({required this.drawProgress, required this.scale});
+
+  final double drawProgress;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 230,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: const Size.square(218),
-            painter: _CodeMarkPainter(scheme.primary.withValues(alpha: .23)),
-          ),
-          Text(
-            'DevAlias',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontSize: 46,
-              letterSpacing: -1.8,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white
-                  : AppTheme.ink,
-              shadows: const [Shadow(color: Color(0x99000000), blurRadius: 12)],
+    return Transform.scale(
+      scale: scale,
+      child: SizedBox(
+        height: 230,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: const Size.square(218),
+              painter: _CodeMarkPainter(
+                color: scheme.primary.withValues(alpha: .28),
+                progress: drawProgress,
+              ),
             ),
-          ),
-        ],
+            Text(
+              'DevAlias',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontSize: 46,
+                letterSpacing: -1.8,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white
+                    : AppTheme.ink,
+                shadows: const [
+                  Shadow(color: Color(0x99000000), blurRadius: 12),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -309,7 +379,7 @@ class _CompanyMark extends StatelessWidget {
       child: Semantics(
         label: 'Dimetrius Engine',
         child: SizedBox(
-          width: 145,
+          width: 164,
           height: 32,
           child: Stack(
             clipBehavior: Clip.none,
@@ -329,7 +399,7 @@ class _CompanyMark extends StatelessWidget {
               ),
               Positioned(
                 top: 0,
-                right: 1,
+                right: -4,
                 child: Text(
                   'engine',
                   style: TextStyle(
@@ -349,7 +419,9 @@ class _CompanyMark extends StatelessWidget {
 }
 
 class _HomeBackdrop extends StatelessWidget {
-  const _HomeBackdrop();
+  const _HomeBackdrop({required this.progress});
+
+  final double progress;
 
   @override
   Widget build(BuildContext context) {
@@ -359,6 +431,7 @@ class _HomeBackdrop extends StatelessWidget {
           primary: Theme.of(context).colorScheme.primary,
           accent: Theme.of(context).colorScheme.secondary,
           isDark: Theme.of(context).brightness == Brightness.dark,
+          progress: progress,
         ),
       ),
     );
@@ -370,11 +443,13 @@ class _HomeBackdropPainter extends CustomPainter {
     required this.primary,
     required this.accent,
     required this.isDark,
+    required this.progress,
   });
 
   final Color primary;
   final Color accent;
   final bool isDark;
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -402,37 +477,66 @@ class _HomeBackdropPainter extends CustomPainter {
       ..strokeWidth = 1.3
       ..style = PaintingStyle.stroke;
     final accentPaint = Paint()..color = accent.withValues(alpha: .2);
-    canvas.drawCircle(Offset(size.width * .1, size.height * .18), 26, faint);
+    final travelA = (progress * 1.28) % 1.28 - .14;
+    final travelB = (progress * 1.08 + .46) % 1.28 - .14;
+    final travelLine = (progress * 1.22 + .2) % 1.42 - .21;
     canvas.drawCircle(
-      Offset(size.width * .9, size.height * .29),
+      Offset(
+        size.width * travelA,
+        size.height * (.19 + math.sin(progress * math.pi * 2) * .035),
+      ),
+      26,
+      faint,
+    );
+    canvas.drawCircle(
+      Offset(
+        size.width * travelB,
+        size.height * (.34 + math.cos(progress * math.pi * 2) * .045),
+      ),
       14,
       accentPaint,
     );
     canvas.drawLine(
-      Offset(0, size.height * .45),
-      Offset(size.width * .2, size.height * .39),
+      Offset(size.width * (travelLine - .18), size.height * .47),
+      Offset(size.width * travelLine, size.height * .41),
       line,
     );
     canvas.drawLine(
-      Offset(size.width * .79, size.height * .43),
-      Offset(size.width, size.height * .37),
+      Offset(size.width * (1.15 - travelLine), size.height * .43),
+      Offset(size.width * (.97 - travelLine), size.height * .37),
       line,
     );
-    canvas.drawCircle(Offset(size.width * .08, size.height * .39), 4, faint);
-    canvas.drawCircle(Offset(size.width * .82, size.height * .45), 4, faint);
+    canvas.drawCircle(
+      Offset(
+        size.width * ((progress * 1.7 + .08) % 1.3 - .15),
+        size.height * .43,
+      ),
+      4,
+      faint,
+    );
+    canvas.drawCircle(
+      Offset(
+        size.width * ((progress * 1.45 + .74) % 1.3 - .15),
+        size.height * .49,
+      ),
+      4,
+      faint,
+    );
   }
 
   @override
   bool shouldRepaint(_HomeBackdropPainter oldDelegate) =>
       oldDelegate.primary != primary ||
       oldDelegate.accent != accent ||
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark ||
+      oldDelegate.progress != progress;
 }
 
 class _CodeMarkPainter extends CustomPainter {
-  const _CodeMarkPainter(this.color);
+  const _CodeMarkPainter({required this.color, required this.progress});
 
   final Color color;
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -446,36 +550,40 @@ class _CodeMarkPainter extends CustomPainter {
     final bottom = size.height * .8;
     final left = size.width * .2;
     final right = size.width * .8;
-    canvas.drawLine(
-      Offset(size.width * .39, top),
-      Offset(left, size.height / 2),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(left, size.height / 2),
-      Offset(size.width * .39, bottom),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width * .61, top),
-      Offset(right, size.height / 2),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(right, size.height / 2),
-      Offset(size.width * .61, bottom),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(middle + 14, top - 8),
-      Offset(middle - 14, bottom + 8),
-      paint,
-    );
+    final paths = [
+      Path()
+        ..moveTo(size.width * .39, top)
+        ..lineTo(left, size.height / 2),
+      Path()
+        ..moveTo(size.width * .61, top)
+        ..lineTo(right, size.height / 2),
+      Path()
+        ..moveTo(middle + 14, top - 8)
+        ..lineTo(middle - 14, bottom + 8),
+      Path()
+        ..moveTo(left, size.height / 2)
+        ..lineTo(size.width * .39, bottom),
+      Path()
+        ..moveTo(right, size.height / 2)
+        ..lineTo(size.width * .61, bottom),
+    ];
+    final visiblePaths = progress * paths.length;
+    for (var index = 0; index < paths.length; index++) {
+      final visiblePart = (visiblePaths - index).clamp(0.0, 1.0);
+      if (visiblePart == 0) {
+        continue;
+      }
+      final metric = paths[index].computeMetrics().first;
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * visiblePart),
+        paint,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_CodeMarkPainter oldDelegate) =>
-      oldDelegate.color != color;
+      oldDelegate.color != color || oldDelegate.progress != progress;
 }
 
 class _MoreMenu extends StatelessWidget {

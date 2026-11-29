@@ -18,7 +18,7 @@ void main() {
   testWidgets('DevAlias start screen keeps the primary action focused', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     expect(find.text('DevAlias'), findsOneWidget);
@@ -49,7 +49,7 @@ void main() {
   testWidgets('New game page lets a player choose round duration', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Нова гра'));
@@ -71,7 +71,7 @@ void main() {
   testWidgets('Game controls advance cards and count guessed terms', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Нова гра'));
@@ -343,7 +343,7 @@ void main() {
   testWidgets('How to play button opens the rules page', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Ще можливості'));
@@ -359,7 +359,7 @@ void main() {
   testWidgets('Game history opens from the start screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Ще можливості'));
@@ -379,7 +379,7 @@ void main() {
   testWidgets('Statistics opens from the start screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Ще можливості'));
@@ -416,7 +416,7 @@ void main() {
   testWidgets('Local profile opens from the start screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp());
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Ще можливості'));
