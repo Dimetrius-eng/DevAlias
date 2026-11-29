@@ -27,10 +27,25 @@ void main() {
   runApp(const DevAliasApp());
 }
 
-class DevAliasApp extends StatelessWidget {
+class DevAliasApp extends StatefulWidget {
   const DevAliasApp({super.key, this.reduceMotion = false});
 
   final bool reduceMotion;
+
+  @override
+  State<DevAliasApp> createState() => _DevAliasAppState();
+}
+
+class _DevAliasAppState extends State<DevAliasApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  void _toggleTheme(Brightness currentBrightness) {
+    setState(() {
+      _themeMode = currentBrightness == Brightness.dark
+          ? ThemeMode.light
+          : ThemeMode.dark;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +54,7 @@ class DevAliasApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: _themeMode,
       locale: const Locale('uk'),
       supportedLocales: const [Locale('uk')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -50,15 +65,23 @@ class DevAliasApp extends StatelessWidget {
         ),
         child: child!,
       ),
-      home: DevAliasHomePage(forceReducedMotion: reduceMotion),
+      home: DevAliasHomePage(
+        forceReducedMotion: widget.reduceMotion,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }
 
 class DevAliasHomePage extends StatefulWidget {
-  const DevAliasHomePage({super.key, this.forceReducedMotion = false});
+  const DevAliasHomePage({
+    super.key,
+    this.forceReducedMotion = false,
+    this.onToggleTheme,
+  });
 
   final bool forceReducedMotion;
+  final ValueChanged<Brightness>? onToggleTheme;
 
   @override
   State<DevAliasHomePage> createState() => _DevAliasHomePageState();
@@ -270,11 +293,34 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                   ),
                   Positioned(
                     top: 12,
+                    left: 24,
                     right: 24,
-                    child: IconButton.filledTonal(
-                      tooltip: 'Обліковий запис',
-                      onPressed: () => _openPage(context, const AccountPage()),
-                      icon: const Icon(Icons.person_outline_rounded),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton.filledTonal(
+                          tooltip:
+                              Theme.of(context).brightness == Brightness.dark
+                              ? 'Увімкнути світлу тему'
+                              : 'Увімкнути темну тему',
+                          onPressed: widget.onToggleTheme == null
+                              ? null
+                              : () => widget.onToggleTheme!(
+                                  Theme.of(context).brightness,
+                                ),
+                          icon: Icon(
+                            Theme.of(context).brightness == Brightness.dark
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          tooltip: 'Обліковий запис',
+                          onPressed: () =>
+                              _openPage(context, const AccountPage()),
+                          icon: const Icon(Icons.person_outline_rounded),
+                        ),
+                      ],
                     ),
                   ),
                   Positioned(
@@ -474,7 +520,7 @@ class _HomeBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final top = Paint()
-      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFDDF5F0);
+      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFEAF3FF);
     final lower = Paint()
       ..color = isDark ? const Color(0xFF111935) : Colors.white;
     final split = Path()
@@ -505,10 +551,8 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(split);
 
-    final meteorPaint = Paint()
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    for (final meteor in _meteors) {
+    for (var meteorIndex = 0; meteorIndex < _meteors.length; meteorIndex++) {
+      final meteor = _meteors[meteorIndex];
       final cycle = (progress * meteor.speed + meteor.phase) % 1;
       final head = Offset.lerp(
         Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
@@ -524,16 +568,14 @@ class _HomeBackdropPainter extends CustomPainter {
         Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
         tailProgress,
       )!;
-      meteorPaint
-        ..color = primary.withValues(
-          alpha: isDark ? meteor.opacity : meteor.opacity + .08,
-        )
-        ..strokeWidth = meteor.width;
-      canvas.drawLine(tail, head, meteorPaint);
-      canvas.drawCircle(
-        head,
-        meteor.width * .7,
-        Paint()..color = meteorPaint.color,
+      _paintCodeStream(
+        canvas: canvas,
+        tail: tail,
+        head: head,
+        streamIndex: meteorIndex,
+        color: primary.withValues(
+          alpha: isDark ? meteor.opacity + .1 : meteor.opacity + .16,
+        ),
       );
     }
 
@@ -557,6 +599,48 @@ class _HomeBackdropPainter extends CustomPainter {
       );
     }
     canvas.restore();
+  }
+
+  void _paintCodeStream({
+    required Canvas canvas,
+    required Offset tail,
+    required Offset head,
+    required int streamIndex,
+    required Color color,
+  }) {
+    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;';
+    final delta = head - tail;
+    final distance = delta.distance;
+    if (distance < 12) {
+      return;
+    }
+    final glyphCount = math.min(34, math.max(7, (distance / 18).floor()));
+    final angle = math.atan2(delta.dy, delta.dx);
+    final changingSeed = (progress * 26).floor();
+    for (var glyphIndex = 0; glyphIndex < glyphCount; glyphIndex++) {
+      final fraction = glyphCount == 1 ? .5 : glyphIndex / (glyphCount - 1);
+      final point = Offset.lerp(tail, head, fraction)!;
+      final character =
+          characters[(changingSeed + streamIndex * 17 + glyphIndex * 11) %
+              characters.length];
+      final painter = TextPainter(
+        text: TextSpan(
+          text: character,
+          style: TextStyle(
+            color: color,
+            fontSize: 8.5 + (streamIndex % 3),
+            fontWeight: FontWeight.w700,
+            fontFamily: 'monospace',
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      canvas.save();
+      canvas.translate(point.dx, point.dy);
+      canvas.rotate(angle);
+      painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+      canvas.restore();
+    }
   }
 
   @override

@@ -68,6 +68,19 @@ void main() {
     });
   });
 
+  testWidgets('Home theme control overrides the system theme', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+  });
+
   testWidgets('Game controls advance cards and count guessed terms', (
     WidgetTester tester,
   ) async {

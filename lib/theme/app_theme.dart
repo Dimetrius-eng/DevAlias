@@ -15,8 +15,8 @@ abstract final class AppTheme {
     final isDark = brightness == Brightness.dark;
     final colors = ColorScheme.fromSeed(seedColor: mint, brightness: brightness)
         .copyWith(
-          primary: isDark ? mint : const Color(0xFF007C68),
-          secondary: coral,
+          primary: isDark ? mint : const Color(0xFF1976D2),
+          secondary: isDark ? coral : const Color(0xFF5AA9FF),
           surface: isDark ? surface : Colors.white,
         );
     return ThemeData(
@@ -82,7 +82,7 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: isDark ? mint : const Color(0xFF006B5A),
+          foregroundColor: isDark ? mint : const Color(0xFF1565C0),
         ),
       ),
     );
