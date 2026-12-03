@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'data/unfinished_game_store.dart';
 import 'data/dictionary_cache.dart';
@@ -30,9 +33,14 @@ void main() {
 }
 
 class DevAliasApp extends StatefulWidget {
-  const DevAliasApp({super.key, this.reduceMotion = false});
+  const DevAliasApp({
+    super.key,
+    this.reduceMotion = false,
+    this.enableAds = true,
+  });
 
   final bool reduceMotion;
+  final bool enableAds;
 
   @override
   State<DevAliasApp> createState() => _DevAliasAppState();
@@ -47,13 +55,16 @@ class _DevAliasAppState extends State<DevAliasApp> {
     super.initState();
     if (widget.reduceMotion) {
       _showStartup = false;
-      return;
+    } else {
+      Timer(const Duration(milliseconds: 780), () {
+        if (mounted) {
+          setState(() => _showStartup = false);
+        }
+      });
     }
-    Timer(const Duration(milliseconds: 780), () {
-      if (mounted) {
-        setState(() => _showStartup = false);
-      }
-    });
+    if (widget.enableAds && (Platform.isAndroid || Platform.isIOS)) {
+      unawaited(MobileAds.instance.initialize());
+    }
   }
 
   void _toggleTheme(Brightness currentBrightness) {
@@ -92,6 +103,7 @@ class _DevAliasAppState extends State<DevAliasApp> {
             : DevAliasHomePage(
                 key: const ValueKey('home'),
                 forceReducedMotion: widget.reduceMotion,
+                adsEnabled: widget.enableAds,
                 onToggleTheme: _toggleTheme,
               ),
       ),
@@ -216,10 +228,12 @@ class DevAliasHomePage extends StatefulWidget {
   const DevAliasHomePage({
     super.key,
     this.forceReducedMotion = false,
+    this.adsEnabled = true,
     this.onToggleTheme,
   });
 
   final bool forceReducedMotion;
+  final bool adsEnabled;
   final ValueChanged<Brightness>? onToggleTheme;
 
   @override
@@ -533,11 +547,20 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                             ],
                           ),
                         ),
-                        const Positioned(
-                          bottom: 18,
+                        Positioned(
+                          bottom: 0,
                           left: 24,
                           right: 24,
-                          child: _CompanyMark(),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(bottom: 8),
+                                child: _CompanyMark(),
+                              ),
+                              if (widget.adsEnabled) const _HomeBannerAd(),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -651,6 +674,95 @@ class _CompanyMark extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _HomeBannerAd extends StatefulWidget {
+  const _HomeBannerAd();
+
+  @override
+  State<_HomeBannerAd> createState() => _HomeBannerAdState();
+}
+
+class _HomeBannerAdState extends State<_HomeBannerAd> {
+  BannerAd? _banner;
+  var _requestedWidth = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final width = MediaQuery.sizeOf(context).width.truncate();
+    if (width != _requestedWidth) {
+      _requestedWidth = width;
+      _loadBanner(width);
+    }
+  }
+
+  Future<void> _loadBanner(int width) async {
+    final adUnitId = _AdMobIds.bannerAdUnitId;
+    if (adUnitId == null) {
+      return;
+    }
+    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
+    if (!mounted || size == null) {
+      return;
+    }
+    final banner = BannerAd(
+      adUnitId: adUnitId,
+      request: const AdRequest(),
+      size: size,
+      listener: BannerAdListener(
+        onAdLoaded: (ad) {
+          if (mounted && identical(ad, _banner)) {
+            setState(() {});
+          }
+        },
+        onAdFailedToLoad: (ad, _) => ad.dispose(),
+      ),
+    );
+    final previousBanner = _banner;
+    _banner = banner;
+    previousBanner?.dispose();
+    banner.load();
+  }
+
+  @override
+  void dispose() {
+    _banner?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banner = _banner;
+    return SizedBox(
+      height: 56,
+      child: banner == null
+          ? const SizedBox.shrink()
+          : Center(
+              child: SizedBox(
+                width: banner.size.width.toDouble(),
+                height: banner.size.height.toDouble(),
+                child: AdWidget(ad: banner),
+              ),
+            ),
+    );
+  }
+}
+
+abstract final class _AdMobIds {
+  static const _configuredBanner = String.fromEnvironment(
+    'DEVALIAS_ADMOB_BANNER_ID',
+  );
+
+  static String? get bannerAdUnitId {
+    if (Platform.isAndroid) {
+      if (_configuredBanner.isNotEmpty) {
+        return _configuredBanner;
+      }
+      return kDebugMode ? 'ca-app-pub-3940256099942544/9214589741' : null;
+    }
+    return null;
   }
 }
 

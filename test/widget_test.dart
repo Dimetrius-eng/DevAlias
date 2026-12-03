@@ -18,7 +18,9 @@ void main() {
   testWidgets('DevAlias start screen keeps the primary action focused', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('DevAlias'), findsOneWidget);
@@ -49,7 +51,9 @@ void main() {
   testWidgets('New game page lets a player choose turn duration', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Нова гра'));
@@ -66,7 +70,9 @@ void main() {
   testWidgets('Adding a team immediately generates its name', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Нова гра'));
@@ -86,7 +92,9 @@ void main() {
   testWidgets('Home theme control overrides the system theme', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
@@ -99,7 +107,9 @@ void main() {
   testWidgets('Game controls advance cards and count guessed terms', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Нова гра'));
@@ -367,7 +377,9 @@ void main() {
   testWidgets('How to play button opens the rules page', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Ще можливості'));
