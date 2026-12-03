@@ -405,7 +405,7 @@ class _BrandHero extends StatelessWidget {
             size: const Size.square(218),
             painter: _CodeMarkPainter(
               color: scheme.primary.withValues(
-                alpha: .72 - (.42 * drawProgress),
+                alpha: .82 - (.25 * drawProgress),
               ),
               maskColor: Theme.of(context).brightness == Brightness.dark
                   ? const Color(0xFF20365E)
@@ -570,14 +570,8 @@ class _HomeBackdropPainter extends CustomPainter {
     // Each wave owns fixed character slots. The bright head reveals the next
     // slot; a glyph remains unchanged until its gradual fade is complete.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
-    // Every stream participates in one shared layer cycle. The previous layer
-    // fades as a whole while staggered heads write the next layer.
-    final layerElapsed = progress * 3.4;
-    final generation = layerElapsed.floor();
-    final layerProgress = layerElapsed - generation;
-    final startDelay = column.phase * .34;
-    final headProgress = ((layerProgress - startDelay) / (1 - startDelay))
-        .clamp(0.0, 1.0);
+    final elapsed = progress * column.speed + column.phase;
+    final generation = elapsed.floor();
     _paintMatrixGeneration(
       canvas: canvas,
       size: size,
@@ -586,8 +580,7 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation,
       characters: characters,
       color: color,
-      headProgress: headProgress,
-      layerOpacity: 1,
+      elapsed: elapsed,
       isDark: isDark,
       occupancy: occupancy,
     );
@@ -599,8 +592,7 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation - 1,
       characters: characters,
       color: color,
-      headProgress: 1,
-      layerOpacity: 1 - layerProgress,
+      elapsed: elapsed,
       isDark: isDark,
       occupancy: occupancy,
     );
@@ -614,19 +606,28 @@ class _HomeBackdropPainter extends CustomPainter {
     required int generation,
     required String characters,
     required Color color,
-    required double headProgress,
-    required double layerOpacity,
+    required double elapsed,
     required bool isDark,
     required _MatrixOccupancy occupancy,
   }) {
     for (var slot = 0; slot < column.length; slot++) {
-      final position = slot / (column.length - 1);
-      if (position > headProgress) {
+      // The head reaches slots in order. Earlier letters therefore receive a
+      // larger age and fade sooner by exactly their appearance offset.
+      final appearedAt = generation + slot / (column.length - 1) / 1.18;
+      final age = elapsed - appearedAt;
+      const lifetime = 1.0;
+      if (age < 0 || age >= lifetime) {
         continue;
       }
-      final isHead =
-          layerOpacity == 1 && (headProgress - position).abs() < .035;
-      final opacity = isHead ? (isDark ? .96 : 1.0) : .32 * layerOpacity;
+      const headDuration = .045;
+      final isHead = age < headDuration;
+      final sharedTrailFade =
+          .48 + .52 * (.5 + .5 * math.sin(progress * math.pi * 2));
+      final opacity = isHead
+          ? (isDark ? .92 : .86) - age / headDuration * .45
+          : .47 *
+                (1 - (age - headDuration) / (lifetime - headDuration)) *
+                sharedTrailFade;
       _paintMatrixGlyph(
         canvas: canvas,
         point: _matrixWavePoint(
@@ -639,11 +640,7 @@ class _HomeBackdropPainter extends CustomPainter {
         character:
             characters[(generation * 29 + columnIndex * 17 + slot * 11) %
                 characters.length],
-        color: isHead
-            ? (isDark
-                  ? Color.lerp(color, Colors.white, .42)!
-                  : const Color(0xFFFFF0C2))
-            : color,
+        color: isHead ? Color.lerp(color, Colors.white, .42)! : color,
         fontSize: _matrixFontSize(column.fontSize, slot),
         opacity: opacity,
         occupancy: occupancy,
@@ -721,15 +718,19 @@ class _HomeBackdropPainter extends CustomPainter {
 class _MatrixColumnSpec {
   const _MatrixColumnSpec({
     required this.x,
+    required this.speed,
     required this.phase,
     required this.length,
+    required this.spacing,
     required this.fontSize,
     required this.waveAmplitude,
   });
 
   final double x;
+  final double speed;
   final double phase;
   final int length;
+  final double spacing;
   final double fontSize;
   final double waveAmplitude;
 }
@@ -740,8 +741,10 @@ final _matrixColumns = List<_MatrixColumnSpec>.generate(28, (index) {
     // down-left drift, their paths cover the entire top panel rather than a
     // single diagonal stripe.
     x: .08 + ((index * 53) % 101) / 100 * 1.34,
+    speed: 2.8 + (index % 7) * .12,
     phase: ((index * 37) % 101) / 101,
     length: 26 + (index % 4) * 4,
+    spacing: .027 + (index % 3) * .004,
     fontSize: 9.5 + (index % 3),
     waveAmplitude: .017 + (index % 5) * .005,
   );
