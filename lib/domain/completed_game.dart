@@ -12,8 +12,16 @@ class CompletedGame {
     required this.secondTeamName,
     required this.firstTeamScore,
     required this.secondTeamScore,
+    List<String>? teamNames,
+    List<int>? teamScores,
     required List<RoundWordResult> history,
-  }) : history = List.unmodifiable(history);
+  }) : teamNames = List.unmodifiable(
+         teamNames ?? [firstTeamName, secondTeamName],
+       ),
+       teamScores = List.unmodifiable(
+         teamScores ?? [firstTeamScore, secondTeamScore],
+       ),
+       history = List.unmodifiable(history);
 
   final int? id;
   final DateTime completedAt;
@@ -21,13 +29,19 @@ class CompletedGame {
   final String secondTeamName;
   final int firstTeamScore;
   final int secondTeamScore;
+  final List<String> teamNames;
+  final List<int> teamScores;
   final List<RoundWordResult> history;
 
   String get winnerName {
-    if (firstTeamScore == secondTeamScore) {
-      return 'Нічия';
-    }
-    return firstTeamScore > secondTeamScore ? firstTeamName : secondTeamName;
+    final best = teamScores.reduce(
+      (left, right) => left > right ? left : right,
+    );
+    final winners = <String>[
+      for (var index = 0; index < teamNames.length; index++)
+        if (teamScores[index] == best) teamNames[index],
+    ];
+    return winners.length == 1 ? winners.single : 'Нічия';
   }
 
   Map<String, Object?> toJson() {
@@ -37,6 +51,8 @@ class CompletedGame {
       'secondTeamName': secondTeamName,
       'firstTeamScore': firstTeamScore,
       'secondTeamScore': secondTeamScore,
+      'teamNames': teamNames,
+      'teamScores': teamScores,
       'history': history.map(_resultToJson).toList(),
     };
   }
@@ -52,6 +68,12 @@ class CompletedGame {
       secondTeamName: _string(json['secondTeamName']),
       firstTeamScore: _int(json['firstTeamScore']),
       secondTeamScore: _int(json['secondTeamScore']),
+      teamNames: json['teamNames'] is List
+          ? _list(json['teamNames']).map(_string).toList()
+          : [_string(json['firstTeamName']), _string(json['secondTeamName'])],
+      teamScores: json['teamScores'] is List
+          ? _list(json['teamScores']).map(_int).toList()
+          : [_int(json['firstTeamScore']), _int(json['secondTeamScore'])],
       history: _list(json['history']).map(_resultFromJson).toList(),
     );
   }

@@ -273,6 +273,8 @@ class _GamePageState extends State<GamePage> {
           secondTeamName: widget.settings.secondTeam.name,
           firstTeamScore: _firstTeamDisplayedScore,
           secondTeamScore: _secondTeamDisplayedScore,
+          teamNames: widget.settings.teams.map((team) => team.name).toList(),
+          teamScores: _teamScores,
           history: _gameHistory,
         ),
       );

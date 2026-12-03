@@ -88,8 +88,10 @@ class _CompletedGameCard extends StatelessWidget {
     return Card(
       child: ExpansionTile(
         title: Text(
-          '${game.firstTeamName} ${game.firstTeamScore} : '
-          '${game.secondTeamScore} ${game.secondTeamName}',
+          [
+            for (var index = 0; index < game.teamNames.length; index++)
+              '${game.teamNames[index]} ${game.teamScores[index]}',
+          ].join(' • '),
         ),
         subtitle: Text('$_dateLabel • $winner'),
         childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),

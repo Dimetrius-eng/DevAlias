@@ -54,24 +54,18 @@ class GameStatisticsCalculator {
     for (final game in games) {
       guessedWords += game.history.where((result) => result.wasGuessed).length;
       skippedWords += game.history.where((result) => !result.wasGuessed).length;
-      bestSingleGameScore = _max(
-        bestSingleGameScore,
-        _max(game.firstTeamScore, game.secondTeamScore),
-      );
+      for (var index = 0; index < game.teamNames.length; index++) {
+        bestSingleGameScore = _max(bestSingleGameScore, game.teamScores[index]);
+        teamScores.update(
+          game.teamNames[index],
+          (score) => score + game.teamScores[index],
+          ifAbsent: () => game.teamScores[index],
+        );
+      }
       if (game.history.isNotEmpty &&
           game.history.every((result) => result.wasGuessed)) {
         hasPerfectGame = true;
       }
-      teamScores.update(
-        game.firstTeamName,
-        (score) => score + game.firstTeamScore,
-        ifAbsent: () => game.firstTeamScore,
-      );
-      teamScores.update(
-        game.secondTeamName,
-        (score) => score + game.secondTeamScore,
-        ifAbsent: () => game.secondTeamScore,
-      );
     }
 
     String? bestTeamName;
