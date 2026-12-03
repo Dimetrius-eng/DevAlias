@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/unfinished_game_store.dart';
@@ -23,6 +24,7 @@ import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(const DevAliasApp());
 }
 
@@ -269,9 +271,20 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: AnimatedBuilder(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: Scaffold(
+        body: AnimatedBuilder(
           animation: Listenable.merge([
             _introController,
             _ambientController,
@@ -290,91 +303,103 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                           _ambientCycleSeconds,
                     ),
                   ),
-                  Positioned(
-                    top: 12,
-                    left: 24,
-                    right: 24,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  SafeArea(
+                    child: Stack(
                       children: [
-                        IconButton.filledTonal(
-                          tooltip:
-                              Theme.of(context).brightness == Brightness.dark
-                              ? 'Увімкнути світлу тему'
-                              : 'Увімкнути темну тему',
-                          onPressed: widget.onToggleTheme == null
-                              ? null
-                              : () => widget.onToggleTheme!(
-                                  Theme.of(context).brightness,
+                        Positioned(
+                          top: 12,
+                          left: 24,
+                          right: 24,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              IconButton.filledTonal(
+                                tooltip:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? 'Увімкнути світлу тему'
+                                    : 'Увімкнути темну тему',
+                                onPressed: widget.onToggleTheme == null
+                                    ? null
+                                    : () => widget.onToggleTheme!(
+                                        Theme.of(context).brightness,
+                                      ),
+                                icon: Icon(
+                                  Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? Icons.light_mode_rounded
+                                      : Icons.dark_mode_rounded,
                                 ),
-                          icon: Icon(
-                            Theme.of(context).brightness == Brightness.dark
-                                ? Icons.light_mode_rounded
-                                : Icons.dark_mode_rounded,
+                              ),
+                              IconButton.filledTonal(
+                                tooltip: 'Обліковий запис',
+                                onPressed: () =>
+                                    _openPage(context, const AccountPage()),
+                                icon: const Icon(Icons.person_outline_rounded),
+                              ),
+                            ],
                           ),
                         ),
-                        IconButton.filledTonal(
-                          tooltip: 'Обліковий запис',
-                          onPressed: () =>
-                              _openPage(context, const AccountPage()),
-                          icon: const Icon(Icons.person_outline_rounded),
+                        Positioned(
+                          top: constraints.maxHeight * .13,
+                          left: 24,
+                          right: 24,
+                          child: Semantics(
+                            label: 'Логотип DevAlias',
+                            image: true,
+                            child: _BrandHero(
+                              drawProgress: Curves.easeOutCubic.transform(
+                                _introController.value,
+                              ),
+                              scale:
+                                  1 +
+                                  Curves.easeInOut.transform(
+                                        _pulseController.value,
+                                      ) *
+                                      .075,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: constraints.maxHeight * .61,
+                          left: 24,
+                          right: 24,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    _openPage(context, const GameSetupPage()),
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('Нова гра'),
+                              ),
+                              if (_savedGame != null) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: _continueGame,
+                                  icon: const Icon(
+                                    Icons.play_circle_outline_rounded,
+                                  ),
+                                  label: const Text('Продовжити гру'),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                onPressed: _openMoreMenu,
+                                icon: const Icon(Icons.grid_view_rounded),
+                                label: const Text('Ще можливості'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Positioned(
+                          bottom: 18,
+                          left: 24,
+                          right: 24,
+                          child: _CompanyMark(),
                         ),
                       ],
                     ),
-                  ),
-                  Positioned(
-                    top: constraints.maxHeight * .13,
-                    left: 24,
-                    right: 24,
-                    child: Semantics(
-                      label: 'Логотип DevAlias',
-                      image: true,
-                      child: _BrandHero(
-                        drawProgress: Curves.easeOutCubic.transform(
-                          _introController.value,
-                        ),
-                        scale:
-                            1 +
-                            Curves.easeInOut.transform(_pulseController.value) *
-                                .075,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: constraints.maxHeight * .61,
-                    left: 24,
-                    right: 24,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: () =>
-                              _openPage(context, const GameSetupPage()),
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Нова гра'),
-                        ),
-                        if (_savedGame != null) ...[
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: _continueGame,
-                            icon: const Icon(Icons.play_circle_outline_rounded),
-                            label: const Text('Продовжити гру'),
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: _openMoreMenu,
-                          icon: const Icon(Icons.grid_view_rounded),
-                          label: const Text('Ще можливості'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Positioned(
-                    bottom: 18,
-                    left: 24,
-                    right: 24,
-                    child: _CompanyMark(),
                   ),
                 ],
               ),
@@ -631,12 +656,12 @@ class _MatrixColumnSpec {
   final double fontSize;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
+final _matrixColumns = List<_MatrixColumnSpec>.generate(29, (index) {
   return _MatrixColumnSpec(
-    x: .025 + index * .041 + (index.isEven ? .004 : 0),
-    speed: .72 + (index % 7) * .065,
-    phase: ((index * 37) % 101) / 101,
-    length: 22 + (index % 4) * 4,
+    x: .02 + index * .0345 + (index.isEven ? .003 : 0),
+    speed: .78 + (index % 5) * .045,
+    phase: index / 29,
+    length: 26 + (index % 4) * 3,
     spacing: 10 + (index % 3) * 1.4,
     fontSize: 9.5 + (index % 3),
   );
