@@ -572,28 +572,28 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required bool isDark,
   }) {
-    // The streams deliberately use only Latin code-like glyphs.  A bright
-    // leading glyph and a long fading tail reproduce the falling-rain effect
-    // while the enormous ambient timeline prevents a noticeable restart.
+    // A bright head writes the path one character at a time. Each character
+    // immediately joins a multi-stage fading tail, so individual waves build
+    // up into the dim code background instead of arriving as full lines.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
     final fall = (progress * column.speed + column.phase) % 1;
-    final headY = (-.36 + fall * 1.76) * size.height;
     final changingSeed = (progress * 120).floor();
     for (var glyphIndex = 0; glyphIndex < column.length; glyphIndex++) {
-      final y = headY - glyphIndex * column.spacing;
-      // A stream travels down and to the left. The two sine waves apply the
-      // soft, organic curve from the reference instead of a rigid column.
-      final verticalPosition = y / size.height;
+      // -0.22 and 1.27 give each stream an empty pause before it arrives and
+      // after it leaves the visible area. This prevents evenly spaced waves.
+      final pathPosition = -.22 + fall * 1.49 - glyphIndex * column.spacing;
+      if (pathPosition < 0 || pathPosition > 1) {
+        continue;
+      }
+      final y = (-.04 + pathPosition * 1.12) * size.height;
+      // The whole path descends diagonally down-left. Two independent waves
+      // keep it organic rather than a fixed sine-line.
       final x =
-          (column.x - verticalPosition * .23) * size.width +
-          math.sin(
-                verticalPosition * math.pi * 4.2 + column.phase * math.pi * 2,
-              ) *
+          (column.x - pathPosition * .94) * size.width +
+          math.sin(pathPosition * math.pi * 3.8 + column.phase * math.pi * 2) *
               size.width *
               column.waveAmplitude +
-          math.sin(
-                verticalPosition * math.pi * 9.4 + column.phase * math.pi * 5,
-              ) *
+          math.sin(pathPosition * math.pi * 8.7 + column.phase * math.pi * 5) *
               size.width *
               .006;
       final strength = 1 - glyphIndex / (column.length + 2);
@@ -609,9 +609,9 @@ class _HomeBackdropPainter extends CustomPainter {
                 .withValues(
                   alpha: isHead
                       ? (isDark ? .88 : .82)
-                      : (isDark ? .08 : .1) + strength * .48,
+                      : (isDark ? .035 : .05) + strength * .42,
                 ),
-            fontSize: column.fontSize,
+            fontSize: column.fontSize + (glyphIndex % 7 == 0 ? 1.8 : 0),
             fontWeight: FontWeight.w700,
             fontFamily: 'monospace',
           ),
@@ -633,7 +633,7 @@ class _HomeBackdropPainter extends CustomPainter {
     // A separate dim field keeps the backdrop alive between the bright
     // streams. It is deliberately regular only in its seed: positions drift
     // individually and never reveal a visually empty screen.
-    for (var index = 0; index < 260; index++) {
+    for (var index = 0; index < 180; index++) {
       final initialX = ((index * 47) % 113) / 112;
       final initialY = ((index * 79) % 127) / 126;
       final drift = (progress * (.018 + (index % 5) * .004)) % 1;
@@ -695,17 +695,17 @@ class _MatrixColumnSpec {
   final double waveAmplitude;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
+final _matrixColumns = List<_MatrixColumnSpec>.generate(16, (index) {
   return _MatrixColumnSpec(
-    // Keep the columns slightly irregular, rather than forming a mechanical
-    // grid. This makes the rain feel continuously generated.
-    x: .11 + index * .046 + (index.isEven ? .004 : 0),
-    speed: .72 + (index % 7) * .065,
+    // Each path begins outside the upper-right area and exits to the lower
+    // left; irregular phase/speed values give visible gaps between waves.
+    x: .88 + ((index * 53) % 101) / 100 * .48,
+    speed: .66 + (index % 7) * .07,
     phase: ((index * 37) % 101) / 101,
-    length: 24 + (index % 4) * 4,
-    spacing: 10 + (index % 3) * 1.4,
+    length: 26 + (index % 4) * 4,
+    spacing: .027 + (index % 3) * .004,
     fontSize: 9.5 + (index % 3),
-    waveAmplitude: .016 + (index % 5) * .004,
+    waveAmplitude: .017 + (index % 5) * .005,
   );
 });
 
