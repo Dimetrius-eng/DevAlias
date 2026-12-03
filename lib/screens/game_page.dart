@@ -254,6 +254,14 @@ class _GamePageState extends State<GamePage> {
     unawaited(_unfinishedGameStore.delete());
   }
 
+  Future<void> _leaveGame() async {
+    _roundTimer?.cancel();
+    await _saveUnfinishedGame();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _saveCompletedGame() async {
     try {
       await _completedGameStore.save(
@@ -332,9 +340,9 @@ class _GamePageState extends State<GamePage> {
     _saveUnfinishedGame();
   }
 
-  void _saveUnfinishedGame() {
+  Future<void> _saveUnfinishedGame() {
     if (_isGameFinished) {
-      return;
+      return Future.value();
     }
 
     final snapshot = SavedGame(
@@ -351,7 +359,7 @@ class _GamePageState extends State<GamePage> {
       gameHistory: _gameHistory,
       completedRoundHistories: _completedRoundHistories,
     );
-    unawaited(_saveSnapshot(snapshot));
+    return _saveSnapshot(snapshot);
   }
 
   Future<void> _saveSnapshot(SavedGame snapshot) async {
@@ -370,7 +378,7 @@ class _GamePageState extends State<GamePage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _leaveGame,
           tooltip: 'Вийти з гри',
         ),
         title: Text('Раунд $_teamRoundNumber із ${widget.settings.roundCount}'),

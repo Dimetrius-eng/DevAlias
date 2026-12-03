@@ -226,7 +226,10 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
   void _openPage(BuildContext context, Widget page) {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (context) => page))
-        .then((_) => _playHomeEntrance());
+        .then((_) {
+          _loadSavedGame();
+          _playHomeEntrance();
+        });
   }
 
   void _playHomeEntrance() {
