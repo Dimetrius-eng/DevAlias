@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../data/dictionary_cache.dart';
@@ -21,11 +23,45 @@ class _GameSetupPageState extends State<GameSetupPage> {
   final _wordRepository = const OfflineFirstWordRepository(
     cache: SqliteDictionaryCache(),
   );
-  final List<String> _teamNames = ['Команда 1', 'Команда 2'];
+  final _random = Random();
+  final List<String> _teamNames = [];
   int _roundDurationSeconds = 60;
   int _targetScore = 10;
   Difficulty _difficulty = Difficulty.medium;
   final Set<WordCategory> _selectedCategories = {WordCategory.generalIt};
+
+  static const _teamAdjectives = [
+    'Кодові',
+    'Бітові',
+    'Хмарні',
+    'Сміливі',
+    'Швидкі',
+    'Розумні',
+  ];
+  static const _teamNouns = [
+    'Лисиці',
+    'Бобри',
+    'Орбіти',
+    'Комети',
+    'Пікселі',
+    'Кванти',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _teamNames.addAll([_nextTeamName(), _nextTeamName()]);
+  }
+
+  String _nextTeamName() {
+    for (var attempt = 0; attempt < 20; attempt++) {
+      final name =
+          '${_teamAdjectives[_random.nextInt(_teamAdjectives.length)]} '
+          '${_teamNouns[_random.nextInt(_teamNouns.length)]}';
+      if (!_teamNames.contains(name)) return name;
+    }
+    return 'Команда ${_teamNames.length + 1}';
+  }
 
   GameSettings get _gameSettings {
     return GameSettings(
@@ -99,6 +135,12 @@ class _GameSetupPageState extends State<GameSetupPage> {
             _SettingCard(
               icon: Icons.groups_rounded,
               title: 'Команди',
+              action: IconButton(
+                tooltip: 'Додати команду',
+                onPressed: () =>
+                    setState(() => _teamNames.add(_nextTeamName())),
+                icon: const Icon(Icons.add_rounded),
+              ),
               child: Column(
                 children: [
                   for (var index = 0; index < _teamNames.length; index++) ...[
@@ -125,14 +167,6 @@ class _GameSetupPageState extends State<GameSetupPage> {
                     if (index + 1 < _teamNames.length)
                       const SizedBox(height: 12),
                   ],
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () => setState(() {
-                      _teamNames.add('Команда ${_teamNames.length + 1}');
-                    }),
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Додати команду'),
-                  ),
                 ],
               ),
             ),
@@ -224,11 +258,13 @@ class _SettingCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.child,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final Widget child;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -258,6 +294,7 @@ class _SettingCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
+                if (action case final Widget action) action,
               ],
             ),
             const SizedBox(height: 16),

@@ -63,6 +63,26 @@ void main() {
     expect(find.textContaining('Час ходу:'), findsOneWidget);
   });
 
+  testWidgets('Adding a team immediately generates its name', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Нова гра'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Додати команду'));
+    await tester.pump();
+
+    final newTeamField = find.byKey(const ValueKey('team-2'));
+    expect(newTeamField, findsOneWidget);
+    expect(
+      tester.widget<TextFormField>(newTeamField).initialValue,
+      isNot(equals('Команда 3')),
+    );
+  });
+
   testWidgets('Home theme control overrides the system theme', (
     WidgetTester tester,
   ) async {
@@ -84,21 +104,33 @@ void main() {
 
     await tester.tap(find.text('Нова гра'));
     await tester.pumpAndSettle();
+    final firstTeamName = tester
+        .widget<TextFormField>(find.byKey(const ValueKey('team-0')))
+        .initialValue!;
+    final secondTeamName = tester
+        .widget<TextFormField>(find.byKey(const ValueKey('team-1')))
+        .initialValue!;
     await tester.drag(find.byType(ListView), const Offset(0, -1200));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Почати гру'));
     await tester.pumpAndSettle();
 
     expect(find.text('Хід 1 • до 10'), findsOneWidget);
-    expect(find.text('Команда 1 пояснює'), findsOneWidget);
+    expect(find.text('$firstTeamName пояснює'), findsOneWidget);
     expect(find.text('Алгоритм'), findsOneWidget);
-    expect(find.text('Команда 1: 0  •  Команда 2: 0'), findsOneWidget);
+    expect(
+      find.text('$firstTeamName: 0  •  $secondTeamName: 0'),
+      findsOneWidget,
+    );
     expect(find.byKey(const ValueKey('word-transition')), findsOneWidget);
 
     await tester.tap(find.text('Вгадано'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Команда 1: 1  •  Команда 2: 0'), findsOneWidget);
+    expect(
+      find.text('$firstTeamName: 1  •  $secondTeamName: 0'),
+      findsOneWidget,
+    );
     expect(find.text('Компілятор'), findsOneWidget);
 
     await tester.fling(
@@ -108,7 +140,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Команда 1: 1  •  Команда 2: 0'), findsOneWidget);
+    expect(
+      find.text('$firstTeamName: 1  •  $secondTeamName: 0'),
+      findsOneWidget,
+    );
     expect(find.text('Репозиторій'), findsOneWidget);
 
     await tester.fling(
@@ -118,7 +153,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Команда 1: 2  •  Команда 2: 0'), findsOneWidget);
+    expect(
+      find.text('$firstTeamName: 2  •  $secondTeamName: 0'),
+      findsOneWidget,
+    );
     expect(find.text('Алгоритм'), findsOneWidget);
   });
 
