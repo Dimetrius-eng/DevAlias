@@ -29,7 +29,8 @@ void main() {
     expect(find.text('engine'), findsOneWidget);
     expect(find.text('Працює без інтернету'), findsNothing);
     expect(find.text('Пояснюй IT-слова. Вгадуй. Перемагай.'), findsNothing);
-    expect(find.text('Ще можливості'), findsOneWidget);
+    expect(find.text('Ще можливості'), findsNothing);
+    expect(find.text('Правила'), findsOneWidget);
     expect(find.text('Історія ігор'), findsNothing);
     expect(
       tester
@@ -40,7 +41,7 @@ void main() {
       AppTheme.light.colorScheme.primary,
     );
 
-    await tester.tap(find.text('Ще можливості'));
+    await tester.tap(find.byTooltip('Ще можливості'));
     await tester.pumpAndSettle();
 
     expect(find.text('Мій профіль'), findsOneWidget);
@@ -89,7 +90,7 @@ void main() {
     );
   });
 
-  testWidgets('Home theme control overrides the system theme', (
+  testWidgets('Home menu offers system, light, and dark themes', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
@@ -97,32 +98,61 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    expect(find.byTooltip('Ще можливості'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ще можливості'));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    expect(find.text('Системна'), findsOneWidget);
+    expect(find.text('Світла'), findsOneWidget);
+    expect(find.text('Темна'), findsOneWidget);
+    await tester.tap(find.text('Темна'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
   });
 
   testWidgets('Game controls advance cards and count guessed terms', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const DevAliasApp(reduceMotion: true, enableAds: false),
+    const firstTeamName = 'Кіберкоти';
+    const secondTeamName = 'Бітники';
+    final settings = GameSettings(
+      firstTeam: const Team(name: firstTeamName),
+      secondTeam: const Team(name: secondTeamName),
+      roundDuration: const Duration(seconds: 60),
+      roundCount: 1,
+      difficulty: Difficulty.medium,
+      categories: {WordCategory.generalIt},
     );
-    await tester.pumpAndSettle();
+    const words = [
+      GameWord(
+        id: 'algorithm',
+        term: 'Алгоритм',
+        difficulty: Difficulty.medium,
+        category: WordCategory.generalIt,
+      ),
+      GameWord(
+        id: 'compiler',
+        term: 'Компілятор',
+        difficulty: Difficulty.medium,
+        category: WordCategory.generalIt,
+      ),
+      GameWord(
+        id: 'repository',
+        term: 'Репозиторій',
+        difficulty: Difficulty.medium,
+        category: WordCategory.generalIt,
+      ),
+    ];
 
-    await tester.tap(find.text('Нова гра'));
-    await tester.pumpAndSettle();
-    final firstTeamName = tester
-        .widget<TextFormField>(find.byKey(const ValueKey('team-0')))
-        .initialValue!;
-    final secondTeamName = tester
-        .widget<TextFormField>(find.byKey(const ValueKey('team-1')))
-        .initialValue!;
-    await tester.drag(find.byType(ListView), const Offset(0, -1200));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Почати гру'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GamePage(settings: settings, words: words),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Хід 1 • до 10'), findsOneWidget);
@@ -382,11 +412,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ще можливості'));
-    await tester.pumpAndSettle();
-    final rulesButton = find.text('Як грати');
-    await tester.ensureVisible(rulesButton);
-    await tester.tap(rulesButton);
+    await tester.tap(find.text('Правила'));
     await tester.pumpAndSettle();
 
     expect(find.text('Правила DevAlias'), findsOneWidget);
@@ -395,10 +421,12 @@ void main() {
   testWidgets('Game history opens from the start screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ще можливості'));
+    await tester.tap(find.byTooltip('Ще можливості'));
     await tester.pumpAndSettle();
     final historyButton = find.text('Історія ігор');
     await tester.ensureVisible(historyButton);
@@ -415,10 +443,12 @@ void main() {
   testWidgets('Statistics opens from the start screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ще можливості'));
+    await tester.tap(find.byTooltip('Ще можливості'));
     await tester.pumpAndSettle();
     final statisticsButton = find.text('Статистика');
     await tester.ensureVisible(statisticsButton);
@@ -452,10 +482,12 @@ void main() {
   testWidgets('Local profile opens from the start screen', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
+    await tester.pumpWidget(
+      const DevAliasApp(reduceMotion: true, enableAds: false),
+    );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Ще можливості'));
+    await tester.tap(find.byTooltip('Ще можливості'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Мій профіль'));
     await tester.pumpAndSettle();

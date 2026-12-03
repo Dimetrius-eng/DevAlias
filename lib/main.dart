@@ -67,13 +67,8 @@ class _DevAliasAppState extends State<DevAliasApp> {
     }
   }
 
-  void _toggleTheme(Brightness currentBrightness) {
-    setState(() {
-      _themeMode = currentBrightness == Brightness.dark
-          ? ThemeMode.light
-          : ThemeMode.dark;
-    });
-  }
+  void _setThemeMode(ThemeMode themeMode) =>
+      setState(() => _themeMode = themeMode);
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +99,8 @@ class _DevAliasAppState extends State<DevAliasApp> {
                 key: const ValueKey('home'),
                 forceReducedMotion: widget.reduceMotion,
                 adsEnabled: widget.enableAds,
-                onToggleTheme: _toggleTheme,
+                themeMode: _themeMode,
+                onThemeModeChanged: _setThemeMode,
               ),
       ),
     );
@@ -229,12 +225,14 @@ class DevAliasHomePage extends StatefulWidget {
     super.key,
     this.forceReducedMotion = false,
     this.adsEnabled = true,
-    this.onToggleTheme,
+    this.themeMode = ThemeMode.system,
+    this.onThemeModeChanged,
   });
 
   final bool forceReducedMotion;
   final bool adsEnabled;
-  final ValueChanged<Brightness>? onToggleTheme;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
 
   @override
   State<DevAliasHomePage> createState() => _DevAliasHomePageState();
@@ -397,6 +395,8 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => _MoreMenu(
+        themeMode: widget.themeMode,
+        onThemeModeChanged: widget.onThemeModeChanged,
         onOpen: (page) {
           Navigator.of(sheetContext).pop();
           _openPage(context, page);
@@ -465,34 +465,13 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                           top: 12,
                           left: 24,
                           right: 24,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              IconButton.filledTonal(
-                                tooltip:
-                                    Theme.of(context).brightness ==
-                                        Brightness.dark
-                                    ? 'Увімкнути світлу тему'
-                                    : 'Увімкнути темну тему',
-                                onPressed: widget.onToggleTheme == null
-                                    ? null
-                                    : () => widget.onToggleTheme!(
-                                        Theme.of(context).brightness,
-                                      ),
-                                icon: Icon(
-                                  Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? Icons.light_mode_rounded
-                                      : Icons.dark_mode_rounded,
-                                ),
-                              ),
-                              IconButton.filledTonal(
-                                tooltip: 'Обліковий запис',
-                                onPressed: () =>
-                                    _openPage(context, const AccountPage()),
-                                icon: const Icon(Icons.person_outline_rounded),
-                              ),
-                            ],
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: IconButton.filledTonal(
+                              tooltip: 'Ще можливості',
+                              onPressed: _openMoreMenu,
+                              icon: const Icon(Icons.grid_view_rounded),
+                            ),
                           ),
                         ),
                         Positioned(
@@ -538,11 +517,12 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                                   label: const Text('Продовжити гру'),
                                 ),
                               ],
-                              const SizedBox(height: 8),
-                              TextButton.icon(
-                                onPressed: _openMoreMenu,
-                                icon: const Icon(Icons.grid_view_rounded),
-                                label: const Text('Ще можливості'),
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _openPage(context, const HowToPlayPage()),
+                                icon: const Icon(Icons.help_outline_rounded),
+                                label: const Text('Правила'),
                               ),
                             ],
                           ),
@@ -988,8 +968,14 @@ class _CodeMarkPainter extends CustomPainter {
 }
 
 class _MoreMenu extends StatelessWidget {
-  const _MoreMenu({required this.onOpen});
+  const _MoreMenu({
+    required this.themeMode,
+    required this.onThemeModeChanged,
+    required this.onOpen,
+  });
 
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode>? onThemeModeChanged;
   final ValueChanged<Widget> onOpen;
 
   @override
@@ -1024,6 +1010,42 @@ class _MoreMenu extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 14),
+            _MenuTile(
+              icon: Icons.person_outline_rounded,
+              label: 'Обліковий запис',
+              onTap: () => onOpen(const AccountPage()),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Тема оформлення',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.brightness_auto_rounded),
+                  label: Text('Системна'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode_rounded),
+                  label: Text('Світла'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode_rounded),
+                  label: Text('Темна'),
+                ),
+              ],
+              selected: {themeMode},
+              showSelectedIcon: false,
+              onSelectionChanged: onThemeModeChanged == null
+                  ? null
+                  : (selection) => onThemeModeChanged!(selection.single),
+            ),
+            const Divider(height: 28),
             _MenuTile(
               icon: Icons.person_rounded,
               label: 'Мій профіль',
