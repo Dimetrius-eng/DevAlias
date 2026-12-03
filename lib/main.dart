@@ -409,7 +409,7 @@ class _BrandHero extends StatelessWidget {
               ),
               maskColor: Theme.of(context).brightness == Brightness.dark
                   ? const Color(0xFF20365E)
-                  : const Color(0xFFEAF3FF),
+                  : const Color(0xFF2E75C4),
               progress: drawProgress,
             ),
           ),
@@ -421,9 +421,7 @@ class _BrandHero extends StatelessWidget {
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 fontSize: 46,
                 letterSpacing: -1.8,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? Colors.white
-                    : AppTheme.ink,
+                color: Colors.white,
                 shadows: Theme.of(context).brightness == Brightness.dark
                     ? const [Shadow(color: Color(0x99000000), blurRadius: 12)]
                     : null,
@@ -443,7 +441,7 @@ class _CompanyMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF667095)
-        : const Color(0xFF536079);
+        : const Color(0xFFD8E9FF);
     return Center(
       child: Semantics(
         label: 'Dimetrius Engine',
@@ -523,9 +521,9 @@ class _HomeBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final top = Paint()
-      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFCFE4FF);
+      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFF2E75C4);
     final lower = Paint()
-      ..color = isDark ? const Color(0xFF111935) : const Color(0xFFA9CCF5);
+      ..color = isDark ? const Color(0xFF111935) : const Color(0xFF1A539A);
     final split = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
@@ -572,11 +570,14 @@ class _HomeBackdropPainter extends CustomPainter {
     // Each wave owns fixed character slots. The bright head reveals the next
     // slot; a glyph remains unchanged until its gradual fade is complete.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
-    final elapsed = progress * column.speed + column.phase;
-    final generation = elapsed.floor();
-    // A glyph is rendered only inside its own lifetime. Rendering the current
-    // and immediately preceding generation is enough: once a glyph expires,
-    // no later cycle can bring that exact glyph back.
+    // Every stream participates in one shared layer cycle. The previous layer
+    // fades as a whole while staggered heads write the next layer.
+    final layerElapsed = progress * 3.4;
+    final generation = layerElapsed.floor();
+    final layerProgress = layerElapsed - generation;
+    final startDelay = column.phase * .34;
+    final headProgress = ((layerProgress - startDelay) / (1 - startDelay))
+        .clamp(0.0, 1.0);
     _paintMatrixGeneration(
       canvas: canvas,
       size: size,
@@ -585,7 +586,8 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation,
       characters: characters,
       color: color,
-      elapsed: elapsed,
+      headProgress: headProgress,
+      layerOpacity: 1,
       isDark: isDark,
       occupancy: occupancy,
     );
@@ -597,7 +599,8 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation - 1,
       characters: characters,
       color: color,
-      elapsed: elapsed,
+      headProgress: 1,
+      layerOpacity: 1 - layerProgress,
       isDark: isDark,
       occupancy: occupancy,
     );
@@ -611,30 +614,19 @@ class _HomeBackdropPainter extends CustomPainter {
     required int generation,
     required String characters,
     required Color color,
-    required double elapsed,
+    required double headProgress,
+    required double layerOpacity,
     required bool isDark,
     required _MatrixOccupancy occupancy,
   }) {
     for (var slot = 0; slot < column.length; slot++) {
-      // The head reaches slots in order. Earlier letters therefore receive a
-      // larger age and fade sooner by exactly their appearance offset.
-      final appearedAt = generation + slot / (column.length - 1) / 1.18;
-      final age = elapsed - appearedAt;
-      const lifetime = 1.0;
-      if (age < 0 || age >= lifetime) {
+      final position = slot / (column.length - 1);
+      if (position > headProgress) {
         continue;
       }
-      const headDuration = .045;
-      final isHead = age < headDuration;
-      // All completed trails share this gentle pulse. Heads remain stable;
-      // their already-written letters form one softly blinking lower layer.
-      final sharedTrailFade =
-          .48 + .52 * (.5 + .5 * math.sin(progress * math.pi * 2));
-      final opacity = isHead
-          ? (isDark ? .92 : .86) - age / headDuration * .45
-          : .47 *
-                (1 - (age - headDuration) / (lifetime - headDuration)) *
-                sharedTrailFade;
+      final isHead =
+          layerOpacity == 1 && (headProgress - position).abs() < .035;
+      final opacity = isHead ? (isDark ? .96 : 1.0) : .32 * layerOpacity;
       _paintMatrixGlyph(
         canvas: canvas,
         point: _matrixWavePoint(
@@ -647,7 +639,11 @@ class _HomeBackdropPainter extends CustomPainter {
         character:
             characters[(generation * 29 + columnIndex * 17 + slot * 11) %
                 characters.length],
-        color: isHead ? Color.lerp(color, Colors.white, .42)! : color,
+        color: isHead
+            ? (isDark
+                  ? Color.lerp(color, Colors.white, .42)!
+                  : const Color(0xFFFFF0C2))
+            : color,
         fontSize: _matrixFontSize(column.fontSize, slot),
         opacity: opacity,
         occupancy: occupancy,
@@ -725,19 +721,15 @@ class _HomeBackdropPainter extends CustomPainter {
 class _MatrixColumnSpec {
   const _MatrixColumnSpec({
     required this.x,
-    required this.speed,
     required this.phase,
     required this.length,
-    required this.spacing,
     required this.fontSize,
     required this.waveAmplitude,
   });
 
   final double x;
-  final double speed;
   final double phase;
   final int length;
-  final double spacing;
   final double fontSize;
   final double waveAmplitude;
 }
@@ -748,10 +740,8 @@ final _matrixColumns = List<_MatrixColumnSpec>.generate(28, (index) {
     // down-left drift, their paths cover the entire top panel rather than a
     // single diagonal stripe.
     x: .08 + ((index * 53) % 101) / 100 * 1.34,
-    speed: 2.8 + (index % 7) * .12,
     phase: ((index * 37) % 101) / 101,
     length: 26 + (index % 4) * 4,
-    spacing: .027 + (index % 3) * .004,
     fontSize: 9.5 + (index % 3),
     waveAmplitude: .017 + (index % 5) * .005,
   );
