@@ -656,12 +656,12 @@ class _MatrixColumnSpec {
   final double fontSize;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(29, (index) {
+final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
   return _MatrixColumnSpec(
-    x: .02 + index * .0345 + (index.isEven ? .003 : 0),
+    x: .025 + index * .041 + (index.isEven ? .004 : 0),
     speed: .78 + (index % 5) * .045,
-    phase: index / 29,
-    length: 26 + (index % 4) * 3,
+    phase: index / 24,
+    length: 22 + (index % 4) * 4,
     spacing: 10 + (index % 3) * 1.4,
     fontSize: 9.5 + (index % 3),
   );
