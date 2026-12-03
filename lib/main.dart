@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -540,6 +541,12 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.drawPath(split, top);
     canvas.save();
     canvas.clipPath(split);
+    _paintMatrixGlyphField(
+      canvas: canvas,
+      size: size,
+      color: primary,
+      isDark: isDark,
+    );
     for (
       var columnIndex = 0;
       columnIndex < _matrixColumns.length;
@@ -571,10 +578,24 @@ class _HomeBackdropPainter extends CustomPainter {
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
     final fall = (progress * column.speed + column.phase) % 1;
     final headY = (-.36 + fall * 1.76) * size.height;
-    final x = column.x * size.width;
     final changingSeed = (progress * 120).floor();
     for (var glyphIndex = 0; glyphIndex < column.length; glyphIndex++) {
       final y = headY - glyphIndex * column.spacing;
+      // A stream travels down and to the left. The two sine waves apply the
+      // soft, organic curve from the reference instead of a rigid column.
+      final verticalPosition = y / size.height;
+      final x =
+          (column.x - verticalPosition * .23) * size.width +
+          math.sin(
+                verticalPosition * math.pi * 4.2 + column.phase * math.pi * 2,
+              ) *
+              size.width *
+              column.waveAmplitude +
+          math.sin(
+                verticalPosition * math.pi * 9.4 + column.phase * math.pi * 5,
+              ) *
+              size.width *
+              .006;
       final strength = 1 - glyphIndex / (column.length + 2);
       final isHead = glyphIndex == 0;
       final character =
@@ -601,6 +622,51 @@ class _HomeBackdropPainter extends CustomPainter {
     }
   }
 
+  void _paintMatrixGlyphField({
+    required Canvas canvas,
+    required Size size,
+    required Color color,
+    required bool isDark,
+  }) {
+    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
+    final seed = (progress * 48).floor();
+    // A separate dim field keeps the backdrop alive between the bright
+    // streams. It is deliberately regular only in its seed: positions drift
+    // individually and never reveal a visually empty screen.
+    for (var index = 0; index < 260; index++) {
+      final initialX = ((index * 47) % 113) / 112;
+      final initialY = ((index * 79) % 127) / 126;
+      final drift = (progress * (.018 + (index % 5) * .004)) % 1;
+      final y = (initialY + drift) % 1;
+      final x =
+          initialX - y * .11 + math.sin(y * math.pi * 3.5 + index * .82) * .018;
+      final character = characters[(seed + index * 13) % characters.length];
+      final brightness = index % 19 == 0
+          ? .56
+          : index % 5 == 0
+          ? .2
+          : isDark
+          ? .075
+          : .1;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: character,
+          style: TextStyle(
+            color: color.withValues(alpha: brightness),
+            fontSize: 7.5 + (index % 5) * 1.1,
+            fontWeight: FontWeight.w700,
+            fontFamily: 'monospace',
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(
+        canvas,
+        Offset(x * size.width - painter.width / 2, y * size.height),
+      );
+    }
+  }
+
   @override
   bool shouldRepaint(_HomeBackdropPainter oldDelegate) =>
       oldDelegate.primary != primary ||
@@ -617,6 +683,7 @@ class _MatrixColumnSpec {
     required this.length,
     required this.spacing,
     required this.fontSize,
+    required this.waveAmplitude,
   });
 
   final double x;
@@ -625,18 +692,20 @@ class _MatrixColumnSpec {
   final int length;
   final double spacing;
   final double fontSize;
+  final double waveAmplitude;
 }
 
 final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
   return _MatrixColumnSpec(
     // Keep the columns slightly irregular, rather than forming a mechanical
     // grid. This makes the rain feel continuously generated.
-    x: .025 + index * .041 + (index.isEven ? .004 : 0),
+    x: .11 + index * .046 + (index.isEven ? .004 : 0),
     speed: .72 + (index % 7) * .065,
     phase: ((index * 37) % 101) / 101,
-    length: 22 + (index % 4) * 4,
+    length: 24 + (index % 4) * 4,
     spacing: 10 + (index % 3) * 1.4,
     fontSize: 9.5 + (index % 3),
+    waveAmplitude: .016 + (index % 5) * .004,
   );
 });
 
