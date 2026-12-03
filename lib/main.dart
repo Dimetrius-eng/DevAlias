@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -405,7 +404,7 @@ class _BrandHero extends StatelessWidget {
           CustomPaint(
             size: const Size.square(218),
             painter: _CodeMarkPainter(
-              color: (isDark ? scheme.primary : const Color(0xFFFF8A00))
+              color: (isDark ? scheme.primary : const Color(0xFFF57C00))
                   .withValues(
                     alpha: isDark
                         ? .72 - (.42 * drawProgress)
@@ -413,7 +412,7 @@ class _BrandHero extends StatelessWidget {
                   ),
               maskColor: isDark
                   ? const Color(0xFF20365E)
-                  : const Color(0xFF6FA9E3),
+                  : const Color(0xFFCFE8FF),
               progress: drawProgress,
             ),
           ),
@@ -425,7 +424,7 @@ class _BrandHero extends StatelessWidget {
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 fontSize: 46,
                 letterSpacing: -1.8,
-                color: Colors.white,
+                color: isDark ? Colors.white : AppTheme.ink,
                 shadows: isDark
                     ? const [Shadow(color: Color(0x99000000), blurRadius: 12)]
                     : null,
@@ -445,7 +444,7 @@ class _CompanyMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFF667095)
-        : const Color(0xFFD8E9FF);
+        : const Color(0xFF3B6F9E);
     return Center(
       child: Semantics(
         label: 'Dimetrius Engine',
@@ -525,9 +524,9 @@ class _HomeBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final top = Paint()
-      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFF6FA9E3);
+      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFCFE8FF);
     final lower = Paint()
-      ..color = isDark ? const Color(0xFF111935) : const Color(0xFF4D8FD2);
+      ..color = isDark ? const Color(0xFF111935) : const Color(0xFFF7FBFF);
     final split = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
@@ -543,12 +542,6 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.drawPath(split, top);
     canvas.save();
     canvas.clipPath(split);
-    _paintMatrixGlyphField(
-      canvas: canvas,
-      size: size,
-      color: primary,
-      isDark: isDark,
-    );
     for (
       var columnIndex = 0;
       columnIndex < _matrixColumns.length;
@@ -574,26 +567,14 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required bool isDark,
   }) {
-    // Each wave falls down-left along an irregular, soft curve.
+    // Straight vertical streams are the fixed matrix-rain variant.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
     final fall = (progress * column.speed + column.phase) % 1;
     final headY = (-.36 + fall * 1.76) * size.height;
     final changingSeed = (progress * 120).floor();
     for (var glyphIndex = 0; glyphIndex < column.length; glyphIndex++) {
       final y = headY - glyphIndex * column.spacing;
-      final verticalPosition = y / size.height;
-      final x =
-          (column.x - verticalPosition * .23) * size.width +
-          math.sin(
-                verticalPosition * math.pi * 4.2 + column.phase * math.pi * 2,
-              ) *
-              size.width *
-              column.waveAmplitude +
-          math.sin(
-                verticalPosition * math.pi * 9.4 + column.phase * math.pi * 5,
-              ) *
-              size.width *
-              .006;
+      final x = column.x * size.width;
       final strength = 1 - glyphIndex / (column.length + 2);
       final character =
           characters[(changingSeed + columnIndex * 17 + glyphIndex * 11) %
@@ -604,15 +585,14 @@ class _HomeBackdropPainter extends CustomPainter {
           style: TextStyle(
             color:
                 (glyphIndex == 0 && !isDark
-                        ? const Color(0xFFFFE2A6)
+                        ? const Color(0xFFFFF0C7)
                         : glyphIndex == 0
                         ? Color.lerp(color, Colors.white, .42)!
                         : color)
                     .withValues(
                       alpha: glyphIndex == 0
                           ? (isDark ? .9 : .98)
-                          : (isDark ? .1 : .2) +
-                                strength * (isDark ? .52 : .62),
+                          : (isDark ? .1 : .2) + strength * (isDark ? .52 : .6),
                     ),
             fontSize: column.fontSize,
             fontWeight: FontWeight.w700,
@@ -622,48 +602,6 @@ class _HomeBackdropPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       painter.paint(canvas, Offset(x - painter.width / 2, y - painter.height));
-    }
-  }
-
-  void _paintMatrixGlyphField({
-    required Canvas canvas,
-    required Size size,
-    required Color color,
-    required bool isDark,
-  }) {
-    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
-    final seed = (progress * 48).floor();
-    for (var index = 0; index < 260; index++) {
-      final initialX = ((index * 47) % 113) / 112;
-      final initialY = ((index * 79) % 127) / 126;
-      final drift = (progress * (.018 + (index % 5) * .004)) % 1;
-      final y = (initialY + drift) % 1;
-      final x =
-          initialX - y * .11 + math.sin(y * math.pi * 3.5 + index * .82) * .018;
-      final character = characters[(seed + index * 13) % characters.length];
-      final brightness = index % 19 == 0
-          ? (isDark ? .56 : .66)
-          : index % 5 == 0
-          ? (isDark ? .2 : .3)
-          : isDark
-          ? .075
-          : .15;
-      final painter = TextPainter(
-        text: TextSpan(
-          text: character,
-          style: TextStyle(
-            color: color.withValues(alpha: brightness),
-            fontSize: 7.5 + (index % 5) * 1.1,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'monospace',
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(
-        canvas,
-        Offset(x * size.width - painter.width / 2, y * size.height),
-      );
     }
   }
 
@@ -683,7 +621,6 @@ class _MatrixColumnSpec {
     required this.length,
     required this.spacing,
     required this.fontSize,
-    required this.waveAmplitude,
   });
 
   final double x;
@@ -692,18 +629,16 @@ class _MatrixColumnSpec {
   final int length;
   final double spacing;
   final double fontSize;
-  final double waveAmplitude;
 }
 
 final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
   return _MatrixColumnSpec(
-    x: .11 + index * .046 + (index.isEven ? .004 : 0),
+    x: .025 + index * .041 + (index.isEven ? .004 : 0),
     speed: .72 + (index % 7) * .065,
     phase: ((index * 37) % 101) / 101,
-    length: 24 + (index % 4) * 4,
+    length: 22 + (index % 4) * 4,
     spacing: 10 + (index % 3) * 1.4,
     fontSize: 9.5 + (index % 3),
-    waveAmplitude: .016 + (index % 5) * .004,
   );
 });
 
