@@ -541,6 +541,7 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.drawPath(split, top);
     canvas.save();
     canvas.clipPath(split);
+    final occupancy = _MatrixOccupancy(cellSize: 18);
     for (
       var columnIndex = 0;
       columnIndex < _matrixColumns.length;
@@ -553,6 +554,7 @@ class _HomeBackdropPainter extends CustomPainter {
         columnIndex: columnIndex,
         color: primary,
         isDark: isDark,
+        occupancy: occupancy,
       );
     }
     canvas.restore();
@@ -565,6 +567,7 @@ class _HomeBackdropPainter extends CustomPainter {
     required int columnIndex,
     required Color color,
     required bool isDark,
+    required _MatrixOccupancy occupancy,
   }) {
     // Each wave owns fixed character slots. The bright head reveals the next
     // slot; a glyph remains unchanged until its gradual fade is complete.
@@ -579,22 +582,24 @@ class _HomeBackdropPainter extends CustomPainter {
       size: size,
       column: column,
       columnIndex: columnIndex,
-      generation: generation - 1,
+      generation: generation,
       characters: characters,
       color: color,
       elapsed: elapsed,
       isDark: isDark,
+      occupancy: occupancy,
     );
     _paintMatrixGeneration(
       canvas: canvas,
       size: size,
       column: column,
       columnIndex: columnIndex,
-      generation: generation,
+      generation: generation - 1,
       characters: characters,
       color: color,
       elapsed: elapsed,
       isDark: isDark,
+      occupancy: occupancy,
     );
   }
 
@@ -608,6 +613,7 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required double elapsed,
     required bool isDark,
+    required _MatrixOccupancy occupancy,
   }) {
     for (var slot = 0; slot < column.length; slot++) {
       // The head reaches slots in order. Earlier letters therefore receive a
@@ -636,10 +642,21 @@ class _HomeBackdropPainter extends CustomPainter {
             characters[(generation * 29 + columnIndex * 17 + slot * 11) %
                 characters.length],
         color: isHead ? Color.lerp(color, Colors.white, .42)! : color,
-        fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
+        fontSize: _matrixFontSize(column.fontSize, slot),
         opacity: opacity,
+        occupancy: occupancy,
       );
     }
+  }
+
+  double _matrixFontSize(double baseSize, int slot) {
+    if (slot % 13 == 0) {
+      return baseSize + 4.2;
+    }
+    if (slot % 5 == 0) {
+      return baseSize - 2;
+    }
+    return baseSize;
   }
 
   Offset _matrixWavePoint({
@@ -671,7 +688,11 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required double fontSize,
     required double opacity,
+    required _MatrixOccupancy occupancy,
   }) {
+    if (!occupancy.reserve(point)) {
+      return;
+    }
     final painter = TextPainter(
       text: TextSpan(
         text: character,
@@ -715,7 +736,7 @@ class _MatrixColumnSpec {
   final double waveAmplitude;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(20, (index) {
+final _matrixColumns = List<_MatrixColumnSpec>.generate(28, (index) {
   return _MatrixColumnSpec(
     // Starting points include the upper-left corner too. Combined with the
     // down-left drift, their paths cover the entire top panel rather than a
@@ -729,6 +750,27 @@ final _matrixColumns = List<_MatrixColumnSpec>.generate(20, (index) {
     waveAmplitude: .017 + (index % 5) * .005,
   );
 });
+
+class _MatrixOccupancy {
+  _MatrixOccupancy({required this.cellSize});
+
+  final double cellSize;
+  final Map<String, int> _counts = <String, int>{};
+
+  bool reserve(Offset point) {
+    final column = (point.dx / cellSize).floor();
+    final row = (point.dy / cellSize).floor();
+    final key = '$column:$row';
+    final count = _counts[key] ?? 0;
+    // Two partially overlapping glyphs still read naturally as a rich code
+    // field; a third becomes visual noise and is deliberately omitted.
+    if (count >= 2) {
+      return false;
+    }
+    _counts[key] = count + 1;
+    return true;
+  }
+}
 
 class _CodeMarkPainter extends CustomPainter {
   const _CodeMarkPainter({
