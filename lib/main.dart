@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -405,7 +404,7 @@ class _BrandHero extends StatelessWidget {
             size: const Size.square(218),
             painter: _CodeMarkPainter(
               color: scheme.primary.withValues(
-                alpha: .82 - (.25 * drawProgress),
+                alpha: .72 - (.42 * drawProgress),
               ),
               maskColor: Theme.of(context).brightness == Brightness.dark
                   ? const Color(0xFF20365E)
@@ -539,7 +538,6 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.drawPath(split, top);
     canvas.save();
     canvas.clipPath(split);
-    final occupancy = _MatrixOccupancy(cellSize: 18);
     for (
       var columnIndex = 0;
       columnIndex < _matrixColumns.length;
@@ -552,7 +550,6 @@ class _HomeBackdropPainter extends CustomPainter {
         columnIndex: columnIndex,
         color: primary,
         isDark: isDark,
-        occupancy: occupancy,
       );
     }
     canvas.restore();
@@ -565,146 +562,39 @@ class _HomeBackdropPainter extends CustomPainter {
     required int columnIndex,
     required Color color,
     required bool isDark,
-    required _MatrixOccupancy occupancy,
   }) {
-    // Each wave owns fixed character slots. The bright head reveals the next
-    // slot; a glyph remains unchanged until its gradual fade is complete.
+    // Long, staggered vertical streams produce the fixed matrix-rain variant.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
-    final elapsed = progress * column.speed + column.phase;
-    final generation = elapsed.floor();
-    _paintMatrixGeneration(
-      canvas: canvas,
-      size: size,
-      column: column,
-      columnIndex: columnIndex,
-      generation: generation,
-      characters: characters,
-      color: color,
-      elapsed: elapsed,
-      isDark: isDark,
-      occupancy: occupancy,
-    );
-    _paintMatrixGeneration(
-      canvas: canvas,
-      size: size,
-      column: column,
-      columnIndex: columnIndex,
-      generation: generation - 1,
-      characters: characters,
-      color: color,
-      elapsed: elapsed,
-      isDark: isDark,
-      occupancy: occupancy,
-    );
-  }
-
-  void _paintMatrixGeneration({
-    required Canvas canvas,
-    required Size size,
-    required _MatrixColumnSpec column,
-    required int columnIndex,
-    required int generation,
-    required String characters,
-    required Color color,
-    required double elapsed,
-    required bool isDark,
-    required _MatrixOccupancy occupancy,
-  }) {
+    final fall = (progress * column.speed + column.phase) % 1;
+    final headY = (-.36 + fall * 1.76) * size.height;
+    final x = column.x * size.width;
+    final changingSeed = (progress * 120).floor();
     for (var slot = 0; slot < column.length; slot++) {
-      // The head reaches slots in order. Earlier letters therefore receive a
-      // larger age and fade sooner by exactly their appearance offset.
-      final appearedAt = generation + slot / (column.length - 1) / 1.18;
-      final age = elapsed - appearedAt;
-      const lifetime = 1.0;
-      if (age < 0 || age >= lifetime) {
-        continue;
-      }
-      const headDuration = .045;
-      final isHead = age < headDuration;
-      final sharedTrailFade =
-          .48 + .52 * (.5 + .5 * math.sin(progress * math.pi * 2));
-      final opacity = isHead
-          ? (isDark ? .92 : .86) - age / headDuration * .45
-          : .47 *
-                (1 - (age - headDuration) / (lifetime - headDuration)) *
-                sharedTrailFade;
-      _paintMatrixGlyph(
-        canvas: canvas,
-        point: _matrixWavePoint(
-          size: size,
-          column: column,
-          columnIndex: columnIndex,
-          generation: generation,
-          slot: slot,
+      final y = headY - slot * column.spacing;
+      final strength = 1 - slot / (column.length + 2);
+      final isHead = slot == 0;
+      final character =
+          characters[(changingSeed + columnIndex * 17 + slot * 11) %
+              characters.length];
+      final painter = TextPainter(
+        text: TextSpan(
+          text: character,
+          style: TextStyle(
+            color: (isHead ? Color.lerp(color, Colors.white, .42)! : color)
+                .withValues(
+                  alpha: isHead
+                      ? (isDark ? .88 : .82)
+                      : (isDark ? .08 : .1) + strength * .48,
+                ),
+            fontSize: column.fontSize,
+            fontWeight: FontWeight.w700,
+            fontFamily: 'monospace',
+          ),
         ),
-        character:
-            characters[(generation * 29 + columnIndex * 17 + slot * 11) %
-                characters.length],
-        color: isHead ? Color.lerp(color, Colors.white, .42)! : color,
-        fontSize: _matrixFontSize(column.fontSize, slot),
-        opacity: opacity,
-        occupancy: occupancy,
-      );
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(canvas, Offset(x - painter.width / 2, y - painter.height));
     }
-  }
-
-  double _matrixFontSize(double baseSize, int slot) {
-    if (slot % 13 == 0) {
-      return baseSize + 4.2;
-    }
-    if (slot % 5 == 0) {
-      return baseSize - 2;
-    }
-    return baseSize;
-  }
-
-  Offset _matrixWavePoint({
-    required Size size,
-    required _MatrixColumnSpec column,
-    required int columnIndex,
-    required int generation,
-    required int slot,
-  }) {
-    final position = slot / (column.length - 1);
-    final variance = ((generation * 19 + columnIndex * 31) % 23 - 11) * .012;
-    final curvePhase = column.phase * math.pi * 2 + generation * .71;
-    final x =
-        (column.x + variance - position * .7) * size.width +
-        math.sin(position * math.pi * 3.7 + curvePhase) *
-            size.width *
-            column.waveAmplitude +
-        math.sin(position * math.pi * 8.4 + curvePhase * 1.9) *
-            size.width *
-            .009;
-    final y = (.02 + position * .94) * size.height;
-    return Offset(x, y);
-  }
-
-  void _paintMatrixGlyph({
-    required Canvas canvas,
-    required Offset point,
-    required String character,
-    required Color color,
-    required double fontSize,
-    required double opacity,
-    required _MatrixOccupancy occupancy,
-  }) {
-    if (!occupancy.reserve(point)) {
-      return;
-    }
-    final painter = TextPainter(
-      text: TextSpan(
-        text: character,
-        style: TextStyle(
-          color: color.withValues(alpha: opacity),
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          fontFamily: 'monospace',
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    painter.paint(canvas, Offset(point.dx - painter.width / 2, point.dy));
   }
 
   @override
@@ -723,7 +613,6 @@ class _MatrixColumnSpec {
     required this.length,
     required this.spacing,
     required this.fontSize,
-    required this.waveAmplitude,
   });
 
   final double x;
@@ -732,44 +621,20 @@ class _MatrixColumnSpec {
   final int length;
   final double spacing;
   final double fontSize;
-  final double waveAmplitude;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(28, (index) {
+final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
   return _MatrixColumnSpec(
-    // Starting points include the upper-left corner too. Combined with the
-    // down-left drift, their paths cover the entire top panel rather than a
-    // single diagonal stripe.
-    x: .08 + ((index * 53) % 101) / 100 * 1.34,
-    speed: 2.8 + (index % 7) * .12,
+    // Keep the columns slightly irregular, rather than forming a mechanical
+    // grid. This makes the rain feel continuously generated.
+    x: .025 + index * .041 + (index.isEven ? .004 : 0),
+    speed: .72 + (index % 7) * .065,
     phase: ((index * 37) % 101) / 101,
-    length: 26 + (index % 4) * 4,
-    spacing: .027 + (index % 3) * .004,
+    length: 22 + (index % 4) * 4,
+    spacing: 10 + (index % 3) * 1.4,
     fontSize: 9.5 + (index % 3),
-    waveAmplitude: .017 + (index % 5) * .005,
   );
 });
-
-class _MatrixOccupancy {
-  _MatrixOccupancy({required this.cellSize});
-
-  final double cellSize;
-  final Map<String, int> _counts = <String, int>{};
-
-  bool reserve(Offset point) {
-    final column = (point.dx / cellSize).floor();
-    final row = (point.dy / cellSize).floor();
-    final key = '$column:$row';
-    final count = _counts[key] ?? 0;
-    // Two partially overlapping glyphs still read naturally as a rich code
-    // field; a third becomes visual noise and is deliberately omitted.
-    if (count >= 2) {
-      return false;
-    }
-    _counts[key] = count + 1;
-    return true;
-  }
-}
 
 class _CodeMarkPainter extends CustomPainter {
   const _CodeMarkPainter({
