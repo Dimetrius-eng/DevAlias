@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -539,110 +538,59 @@ class _HomeBackdropPainter extends CustomPainter {
       ..close();
     canvas.drawRect(Offset.zero & size, lower);
     canvas.drawPath(split, top);
-    final logoSafeArea = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            size.width * .16,
-            size.height * .22,
-            size.width * .68,
-            size.height * .33,
-          ),
-          const Radius.circular(44),
-        ),
-      );
     canvas.save();
     canvas.clipPath(split);
-
-    for (var meteorIndex = 0; meteorIndex < _meteors.length; meteorIndex++) {
-      final meteor = _meteors[meteorIndex];
-      final cycle = (progress * meteor.speed + meteor.phase) % 1;
-      final head = Offset.lerp(
-        Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
-        Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
-        cycle,
-      )!;
-      final visibleLength = cycle < .68
-          ? meteor.length
-          : meteor.length * (1 - (cycle - .68) / .32);
-      final tailProgress = math.max(0.0, cycle - visibleLength);
-      final tail = Offset.lerp(
-        Offset(size.width * meteor.start.dx, size.height * meteor.start.dy),
-        Offset(size.width * meteor.end.dx, size.height * meteor.end.dy),
-        tailProgress,
-      )!;
-      _paintCodeStream(
+    for (
+      var columnIndex = 0;
+      columnIndex < _matrixColumns.length;
+      columnIndex++
+    ) {
+      _paintMatrixColumn(
         canvas: canvas,
-        tail: tail,
-        head: head,
-        streamIndex: meteorIndex,
-        color: primary.withValues(
-          alpha: isDark ? meteor.opacity + .1 : meteor.opacity + .16,
-        ),
-      );
-    }
-
-    for (var index = 0; index < 28; index++) {
-      final seed = index * .173;
-      final x = ((progress * (.72 + (index % 5) * .09) + seed) % 1.32) - .16;
-      final y =
-          .07 +
-          ((index * .137) % .48) +
-          math.sin((progress + seed) * math.pi * 2) * .024;
-      final point = Offset(size.width * x, size.height * y);
-      if (logoSafeArea.contains(point)) {
-        continue;
-      }
-      final radius = 2 + (index % 4) * .75;
-      final color = index % 5 == 0 ? accent : primary;
-      canvas.drawCircle(
-        point,
-        radius,
-        Paint()..color = color.withValues(alpha: isDark ? .24 : .3),
+        size: size,
+        column: _matrixColumns[columnIndex],
+        columnIndex: columnIndex,
+        color: primary,
+        isDark: isDark,
       );
     }
     canvas.restore();
   }
 
-  void _paintCodeStream({
+  void _paintMatrixColumn({
     required Canvas canvas,
-    required Offset tail,
-    required Offset head,
-    required int streamIndex,
+    required Size size,
+    required _MatrixColumnSpec column,
+    required int columnIndex,
     required Color color,
+    required bool isDark,
   }) {
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;';
-    final delta = head - tail;
-    final distance = delta.distance;
-    if (distance < 12) {
-      return;
-    }
-    final glyphCount = math.min(34, math.max(7, (distance / 18).floor()));
-    final angle = math.atan2(delta.dy, delta.dx);
+    final fall = (progress * column.speed + column.phase) % 1;
+    final headY = (-.28 + fall * 1.56) * size.height;
+    final x = column.x * size.width;
     final changingSeed = (progress * 26).floor();
-    for (var glyphIndex = 0; glyphIndex < glyphCount; glyphIndex++) {
-      final fraction = glyphCount == 1 ? .5 : glyphIndex / (glyphCount - 1);
-      final point = Offset.lerp(tail, head, fraction)!;
+    for (var glyphIndex = 0; glyphIndex < column.length; glyphIndex++) {
+      final y = headY - glyphIndex * column.spacing;
+      final strength = 1 - glyphIndex / (column.length + 2);
       final character =
-          characters[(changingSeed + streamIndex * 17 + glyphIndex * 11) %
+          characters[(changingSeed + columnIndex * 17 + glyphIndex * 11) %
               characters.length];
       final painter = TextPainter(
         text: TextSpan(
           text: character,
           style: TextStyle(
-            color: color,
-            fontSize: 8.5 + (streamIndex % 3),
+            color: color.withValues(
+              alpha: (isDark ? .22 : .27) + strength * .46,
+            ),
+            fontSize: column.fontSize,
             fontWeight: FontWeight.w700,
             fontFamily: 'monospace',
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      canvas.save();
-      canvas.translate(point.dx, point.dy);
-      canvas.rotate(angle);
-      painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
-      canvas.restore();
+      painter.paint(canvas, Offset(x - painter.width / 2, y - painter.height));
     }
   }
 
@@ -654,116 +602,120 @@ class _HomeBackdropPainter extends CustomPainter {
       oldDelegate.progress != progress;
 }
 
-class _MeteorSpec {
-  const _MeteorSpec({
-    required this.start,
-    required this.end,
+class _MatrixColumnSpec {
+  const _MatrixColumnSpec({
+    required this.x,
     required this.speed,
     required this.phase,
     required this.length,
-    required this.opacity,
-    required this.width,
+    required this.spacing,
+    required this.fontSize,
   });
 
-  final Offset start;
-  final Offset end;
+  final double x;
   final double speed;
   final double phase;
-  final double length;
-  final double opacity;
-  final double width;
+  final int length;
+  final double spacing;
+  final double fontSize;
 }
 
-const _meteors = <_MeteorSpec>[
-  _MeteorSpec(
-    start: Offset(-.3, .06),
-    end: Offset(1.3, .31),
-    speed: 1.00,
-    phase: .02,
-    length: .82,
-    opacity: .44,
-    width: 1.4,
+const _matrixColumns = <_MatrixColumnSpec>[
+  _MatrixColumnSpec(
+    x: .05,
+    speed: .78,
+    phase: .06,
+    length: 17,
+    spacing: 12,
+    fontSize: 10,
   ),
-  _MeteorSpec(
-    start: Offset(1.3, .1),
-    end: Offset(-.3, .37),
-    speed: .83,
-    phase: .36,
-    length: .76,
-    opacity: .32,
-    width: 1.1,
+  _MatrixColumnSpec(
+    x: .12,
+    speed: 1.04,
+    phase: .48,
+    length: 23,
+    spacing: 11,
+    fontSize: 11,
   ),
-  _MeteorSpec(
-    start: Offset(-.28, .48),
-    end: Offset(1.28, .18),
-    speed: .92,
-    phase: .62,
-    length: .8,
-    opacity: .38,
-    width: 1.3,
+  _MatrixColumnSpec(
+    x: .19,
+    speed: .66,
+    phase: .83,
+    length: 14,
+    spacing: 13,
+    fontSize: 9,
   ),
-  _MeteorSpec(
-    start: Offset(1.3, .49),
-    end: Offset(-.3, .2),
-    speed: 1.15,
-    phase: .12,
-    length: .73,
-    opacity: .4,
-    width: 1.5,
+  _MatrixColumnSpec(
+    x: .28,
+    speed: .91,
+    phase: .29,
+    length: 21,
+    spacing: 12,
+    fontSize: 10,
   ),
-  _MeteorSpec(
-    start: Offset(-.3, .26),
-    end: Offset(1.3, .54),
-    speed: .74,
-    phase: .78,
-    length: .85,
-    opacity: .3,
-    width: 1.0,
+  _MatrixColumnSpec(
+    x: .36,
+    speed: 1.14,
+    phase: .71,
+    length: 18,
+    spacing: 11,
+    fontSize: 10,
   ),
-  _MeteorSpec(
-    start: Offset(1.28, .28),
-    end: Offset(-.28, .55),
-    speed: .96,
-    phase: .52,
-    length: .79,
-    opacity: .36,
-    width: 1.2,
+  _MatrixColumnSpec(
+    x: .44,
+    speed: .73,
+    phase: .14,
+    length: 25,
+    spacing: 10,
+    fontSize: 11,
   ),
-  _MeteorSpec(
-    start: Offset(-.3, .13),
-    end: Offset(1.3, .07),
-    speed: 1.22,
+  _MatrixColumnSpec(
+    x: .52,
+    speed: 1.07,
+    phase: .58,
+    length: 16,
+    spacing: 13,
+    fontSize: 9,
+  ),
+  _MatrixColumnSpec(
+    x: .61,
+    speed: .84,
+    phase: .91,
+    length: 22,
+    spacing: 11,
+    fontSize: 10,
+  ),
+  _MatrixColumnSpec(
+    x: .69,
+    speed: 1.18,
+    phase: .37,
+    length: 15,
+    spacing: 14,
+    fontSize: 9,
+  ),
+  _MatrixColumnSpec(
+    x: .77,
+    speed: .69,
+    phase: .66,
+    length: 24,
+    spacing: 10,
+    fontSize: 11,
+  ),
+  _MatrixColumnSpec(
+    x: .85,
+    speed: .97,
     phase: .21,
-    length: .7,
-    opacity: .34,
-    width: 1.0,
+    length: 19,
+    spacing: 12,
+    fontSize: 10,
   ),
-  _MeteorSpec(
-    start: Offset(1.3, .42),
-    end: Offset(-.3, .12),
-    speed: .88,
-    phase: .68,
-    length: .77,
-    opacity: .4,
-    width: 1.3,
-  ),
-  _MeteorSpec(
-    start: Offset(-.3, .54),
-    end: Offset(1.3, .39),
-    speed: 1.08,
-    phase: .44,
-    length: .81,
-    opacity: .36,
-    width: 1.1,
-  ),
-  _MeteorSpec(
-    start: Offset(1.3, .58),
-    end: Offset(-.3, .44),
-    speed: .79,
-    phase: .9,
-    length: .84,
-    opacity: .3,
-    width: 1.0,
+  _MatrixColumnSpec(
+    x: .93,
+    speed: .81,
+    phase: .77,
+    length: 17,
+    spacing: 13,
+    fontSize: 9,
   ),
 ];
 
