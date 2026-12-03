@@ -580,20 +580,27 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation - 1,
       characters: characters,
       color: color,
-      opacity: (.14 * (1 - phase)).clamp(.015, .14),
+      phase: phase,
     );
 
-    final headPosition = -.14 + phase * 1.28;
+    // Start a new head immediately when the prior wave ends: no visible
+    // pause, only a continuous water-like flow across the backdrop.
+    final headPosition = phase * 1.18;
     final revealed = (headPosition * (column.length - 1)).floor().clamp(
       -1,
       column.length - 1,
     );
-    final afterPassFade = headPosition <= 1
-        ? 1.0
-        : (1 - (headPosition - 1) / .14).clamp(0.0, 1.0);
     for (var slot = 0; slot <= revealed; slot++) {
       final age = (revealed - slot) / (column.length - 1);
       final isHead = slot == revealed && headPosition <= 1;
+      final postPassFade = headPosition <= 1
+          ? 1.0
+          : (1 -
+                    (headPosition - 1) / .18 -
+                    ((slot * 7 + columnIndex * 3) % column.length) /
+                        column.length *
+                        .38)
+                .clamp(0.0, 1.0);
       _paintMatrixGlyph(
         canvas: canvas,
         point: _matrixWavePoint(
@@ -610,7 +617,7 @@ class _HomeBackdropPainter extends CustomPainter {
         fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
         opacity:
             (isHead ? (isDark ? .9 : .84) : .1 + (1 - age) * .34) *
-            afterPassFade,
+            postPassFade,
       );
     }
   }
@@ -623,9 +630,16 @@ class _HomeBackdropPainter extends CustomPainter {
     required int generation,
     required String characters,
     required Color color,
-    required double opacity,
+    required double phase,
   }) {
     for (var slot = 0; slot < column.length; slot++) {
+      // Fade each previous glyph on its own schedule. The completed wave
+      // dissolves naturally rather than disappearing as one whole row.
+      final fadeStart =
+          ((slot * 17 + columnIndex * 11) % column.length) /
+          column.length *
+          .42;
+      final fadeProgress = ((phase - fadeStart) / .62).clamp(0.0, 1.0);
       _paintMatrixGlyph(
         canvas: canvas,
         point: _matrixWavePoint(
@@ -640,7 +654,7 @@ class _HomeBackdropPainter extends CustomPainter {
                 characters.length],
         color: color,
         fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
-        opacity: opacity,
+        opacity: .15 * (1 - fadeProgress),
       );
     }
   }
@@ -656,7 +670,7 @@ class _HomeBackdropPainter extends CustomPainter {
     final variance = ((generation * 19 + columnIndex * 31) % 23 - 11) * .012;
     final curvePhase = column.phase * math.pi * 2 + generation * .71;
     final x =
-        (column.x + variance - position * .95) * size.width +
+        (column.x + variance - position * .7) * size.width +
         math.sin(position * math.pi * 3.7 + curvePhase) *
             size.width *
             column.waveAmplitude +
@@ -720,12 +734,10 @@ class _MatrixColumnSpec {
 
 final _matrixColumns = List<_MatrixColumnSpec>.generate(20, (index) {
   return _MatrixColumnSpec(
-    // Each path begins outside the upper-right area and exits to the lower
-    // left; irregular phase/speed values give visible gaps between waves.
-    // Position is the right-hand start of the diagonal. With the .95 drift
-    // below, this range deliberately spreads path centres across the entire
-    // top panel instead of collecting them in one central band.
-    x: .52 + ((index * 53) % 101) / 100 * .92,
+    // Starting points include the upper-left corner too. Combined with the
+    // down-left drift, their paths cover the entire top panel rather than a
+    // single diagonal stripe.
+    x: .08 + ((index * 53) % 101) / 100 * 1.34,
     speed: 1.12 + (index % 7) * .09,
     phase: ((index * 37) % 101) / 101,
     length: 26 + (index % 4) * 4,
