@@ -495,7 +495,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                           ),
                         ),
                         Positioned(
-                          top: constraints.maxHeight * .61,
+                          top: constraints.maxHeight * .58,
                           left: 24,
                           right: 24,
                           child: Column(
@@ -528,7 +528,7 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                           ),
                         ),
                         Positioned(
-                          bottom: widget.adsEnabled ? 64 : 18,
+                          bottom: widget.adsEnabled ? 8 : 18,
                           left: 24,
                           right: 24,
                           child: const _CompanyMark(),
