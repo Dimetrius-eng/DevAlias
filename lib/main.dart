@@ -541,12 +541,6 @@ class _HomeBackdropPainter extends CustomPainter {
     canvas.drawPath(split, top);
     canvas.save();
     canvas.clipPath(split);
-    _paintMatrixGlyphField(
-      canvas: canvas,
-      size: size,
-      color: primary,
-      isDark: isDark,
-    );
     for (
       var columnIndex = 0;
       columnIndex < _matrixColumns.length;
@@ -572,99 +566,128 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required bool isDark,
   }) {
-    // A bright head writes the path one character at a time. Each character
-    // immediately joins a multi-stage fading tail, so individual waves build
-    // up into the dim code background instead of arriving as full lines.
+    // Each wave owns fixed character slots. The bright head reveals the next
+    // slot; a glyph remains unchanged until its gradual fade is complete.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
-    final fall = (progress * column.speed + column.phase) % 1;
-    final changingSeed = (progress * 120).floor();
-    for (var glyphIndex = 0; glyphIndex < column.length; glyphIndex++) {
-      // -0.22 and 1.27 give each stream an empty pause before it arrives and
-      // after it leaves the visible area. This prevents evenly spaced waves.
-      final pathPosition = -.22 + fall * 1.49 - glyphIndex * column.spacing;
-      if (pathPosition < 0 || pathPosition > 1) {
-        continue;
-      }
-      final y = (-.04 + pathPosition * 1.12) * size.height;
-      // The whole path descends diagonally down-left. Two independent waves
-      // keep it organic rather than a fixed sine-line.
-      final x =
-          (column.x - pathPosition * .94) * size.width +
-          math.sin(pathPosition * math.pi * 3.8 + column.phase * math.pi * 2) *
-              size.width *
-              column.waveAmplitude +
-          math.sin(pathPosition * math.pi * 8.7 + column.phase * math.pi * 5) *
-              size.width *
-              .006;
-      final strength = 1 - glyphIndex / (column.length + 2);
-      final isHead = glyphIndex == 0;
-      final character =
-          characters[(changingSeed + columnIndex * 17 + glyphIndex * 11) %
-              characters.length];
-      final painter = TextPainter(
-        text: TextSpan(
-          text: character,
-          style: TextStyle(
-            color: (isHead ? Color.lerp(color, Colors.white, .42)! : color)
-                .withValues(
-                  alpha: isHead
-                      ? (isDark ? .88 : .82)
-                      : (isDark ? .035 : .05) + strength * .42,
-                ),
-            fontSize: column.fontSize + (glyphIndex % 7 == 0 ? 1.8 : 0),
-            fontWeight: FontWeight.w700,
-            fontFamily: 'monospace',
-          ),
+    final elapsed = progress * column.speed + column.phase;
+    final generation = elapsed.floor();
+    final phase = elapsed - generation;
+    _paintCompleteMatrixWave(
+      canvas: canvas,
+      size: size,
+      column: column,
+      columnIndex: columnIndex,
+      generation: generation - 1,
+      characters: characters,
+      color: color,
+      opacity: (.18 * (1 - phase)).clamp(.02, .18),
+    );
+
+    final headPosition = -.14 + phase * 1.28;
+    final revealed = (headPosition * (column.length - 1)).floor().clamp(
+      -1,
+      column.length - 1,
+    );
+    final afterPassFade = headPosition <= 1
+        ? 1.0
+        : (1 - (headPosition - 1) / .14).clamp(0.0, 1.0);
+    for (var slot = 0; slot <= revealed; slot++) {
+      final age = (revealed - slot) / (column.length - 1);
+      final isHead = slot == revealed && headPosition <= 1;
+      _paintMatrixGlyph(
+        canvas: canvas,
+        point: _matrixWavePoint(
+          size: size,
+          column: column,
+          columnIndex: columnIndex,
+          generation: generation,
+          slot: slot,
         ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(canvas, Offset(x - painter.width / 2, y - painter.height));
+        character:
+            characters[(generation * 29 + columnIndex * 17 + slot * 11) %
+                characters.length],
+        color: isHead ? Color.lerp(color, Colors.white, .42)! : color,
+        fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
+        opacity:
+            (isHead ? (isDark ? .9 : .84) : .1 + (1 - age) * .34) *
+            afterPassFade,
+      );
     }
   }
 
-  void _paintMatrixGlyphField({
+  void _paintCompleteMatrixWave({
     required Canvas canvas,
     required Size size,
+    required _MatrixColumnSpec column,
+    required int columnIndex,
+    required int generation,
+    required String characters,
     required Color color,
-    required bool isDark,
+    required double opacity,
   }) {
-    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
-    final seed = (progress * 48).floor();
-    // A separate dim field keeps the backdrop alive between the bright
-    // streams. It is deliberately regular only in its seed: positions drift
-    // individually and never reveal a visually empty screen.
-    for (var index = 0; index < 180; index++) {
-      final initialX = ((index * 47) % 113) / 112;
-      final initialY = ((index * 79) % 127) / 126;
-      final drift = (progress * (.018 + (index % 5) * .004)) % 1;
-      final y = (initialY + drift) % 1;
-      final x =
-          initialX - y * .11 + math.sin(y * math.pi * 3.5 + index * .82) * .018;
-      final character = characters[(seed + index * 13) % characters.length];
-      final brightness = index % 19 == 0
-          ? .56
-          : index % 5 == 0
-          ? .2
-          : isDark
-          ? .075
-          : .1;
-      final painter = TextPainter(
-        text: TextSpan(
-          text: character,
-          style: TextStyle(
-            color: color.withValues(alpha: brightness),
-            fontSize: 7.5 + (index % 5) * 1.1,
-            fontWeight: FontWeight.w700,
-            fontFamily: 'monospace',
-          ),
+    for (var slot = 0; slot < column.length; slot++) {
+      _paintMatrixGlyph(
+        canvas: canvas,
+        point: _matrixWavePoint(
+          size: size,
+          column: column,
+          columnIndex: columnIndex,
+          generation: generation,
+          slot: slot,
         ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      painter.paint(
-        canvas,
-        Offset(x * size.width - painter.width / 2, y * size.height),
+        character:
+            characters[(generation * 29 + columnIndex * 17 + slot * 11) %
+                characters.length],
+        color: color,
+        fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
+        opacity: opacity,
       );
     }
+  }
+
+  Offset _matrixWavePoint({
+    required Size size,
+    required _MatrixColumnSpec column,
+    required int columnIndex,
+    required int generation,
+    required int slot,
+  }) {
+    final position = slot / (column.length - 1);
+    final variance = ((generation * 19 + columnIndex * 31) % 23 - 11) * .012;
+    final curvePhase = column.phase * math.pi * 2 + generation * .71;
+    final x =
+        (column.x + variance - position * .95) * size.width +
+        math.sin(position * math.pi * 3.7 + curvePhase) *
+            size.width *
+            column.waveAmplitude +
+        math.sin(position * math.pi * 8.4 + curvePhase * 1.9) *
+            size.width *
+            .009;
+    final y = (.02 + position * .94) * size.height;
+    return Offset(x, y);
+  }
+
+  void _paintMatrixGlyph({
+    required Canvas canvas,
+    required Offset point,
+    required String character,
+    required Color color,
+    required double fontSize,
+    required double opacity,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: character,
+        style: TextStyle(
+          color: color.withValues(alpha: opacity),
+          fontSize: fontSize,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'monospace',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    painter.paint(canvas, Offset(point.dx - painter.width / 2, point.dy));
   }
 
   @override
