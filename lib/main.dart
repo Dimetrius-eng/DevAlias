@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,6 +40,21 @@ class DevAliasApp extends StatefulWidget {
 
 class _DevAliasAppState extends State<DevAliasApp> {
   ThemeMode _themeMode = ThemeMode.system;
+  var _showStartup = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.reduceMotion) {
+      _showStartup = false;
+      return;
+    }
+    Timer(const Duration(milliseconds: 780), () {
+      if (mounted) {
+        setState(() => _showStartup = false);
+      }
+    });
+  }
 
   void _toggleTheme(Brightness currentBrightness) {
     setState(() {
@@ -66,9 +82,131 @@ class _DevAliasAppState extends State<DevAliasApp> {
         ),
         child: child!,
       ),
-      home: DevAliasHomePage(
-        forceReducedMotion: widget.reduceMotion,
-        onToggleTheme: _toggleTheme,
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 640),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: _startupTransition,
+        child: _showStartup
+            ? const _StartupScreen(key: ValueKey('startup'))
+            : DevAliasHomePage(
+                key: const ValueKey('home'),
+                forceReducedMotion: widget.reduceMotion,
+                onToggleTheme: _toggleTheme,
+              ),
+      ),
+    );
+  }
+
+  Widget _startupTransition(Widget child, Animation<double> animation) {
+    final isStartup = child.key == const ValueKey('startup');
+    if (isStartup) {
+      return AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, splash) {
+          final leaving = 1 - animation.value;
+          return Opacity(
+            opacity: animation.value,
+            child: Transform.scale(
+              scale: 1 + leaving * .08,
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(
+                  sigmaX: leaving * 10,
+                  sigmaY: leaving * 10,
+                ),
+                child: splash,
+              ),
+            ),
+          );
+        },
+      );
+    }
+    return FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 1.035, end: 1).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _StartupScreen extends StatefulWidget {
+  const _StartupScreen({super.key});
+
+  @override
+  State<_StartupScreen> createState() => _StartupScreenState();
+}
+
+class _StartupScreenState extends State<_StartupScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 680),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final background = isDark
+        ? const Color(0xFF111935)
+        : const Color(0xFFF7FBFF);
+    final markColor = isDark
+        ? Theme.of(context).colorScheme.primary
+        : const Color(0xFFF57C00);
+    return ColoredBox(
+      color: background,
+      child: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final progress = Curves.easeOutCubic.transform(_controller.value);
+            return Transform.scale(
+              scale: .82 + progress * .18,
+              child: Opacity(
+                opacity: progress,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CustomPaint(
+                      size: const Size.square(128),
+                      painter: _CodeMarkPainter(
+                        color: markColor.withValues(alpha: .9),
+                        maskColor: background,
+                        progress: progress,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'DevAlias',
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            color: isDark ? Colors.white : AppTheme.ink,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -1.2,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
