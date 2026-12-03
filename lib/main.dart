@@ -580,7 +580,7 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation - 1,
       characters: characters,
       color: color,
-      opacity: (.18 * (1 - phase)).clamp(.02, .18),
+      opacity: (.14 * (1 - phase)).clamp(.015, .14),
     );
 
     final headPosition = -.14 + phase * 1.28;
@@ -718,12 +718,15 @@ class _MatrixColumnSpec {
   final double waveAmplitude;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(16, (index) {
+final _matrixColumns = List<_MatrixColumnSpec>.generate(20, (index) {
   return _MatrixColumnSpec(
     // Each path begins outside the upper-right area and exits to the lower
     // left; irregular phase/speed values give visible gaps between waves.
-    x: .88 + ((index * 53) % 101) / 100 * .48,
-    speed: .66 + (index % 7) * .07,
+    // Position is the right-hand start of the diagonal. With the .95 drift
+    // below, this range deliberately spreads path centres across the entire
+    // top panel instead of collecting them in one central band.
+    x: .52 + ((index * 53) % 101) / 100 * .92,
+    speed: 1.12 + (index % 7) * .09,
     phase: ((index * 37) % 101) / 101,
     length: 26 + (index % 4) * 4,
     spacing: .027 + (index % 3) * .004,
