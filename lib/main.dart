@@ -523,9 +523,9 @@ class _HomeBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final top = Paint()
-      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFEAF3FF);
+      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFFCFE4FF);
     final lower = Paint()
-      ..color = isDark ? const Color(0xFF111935) : Colors.white;
+      ..color = isDark ? const Color(0xFF111935) : const Color(0xFFA9CCF5);
     final split = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
@@ -626,9 +626,15 @@ class _HomeBackdropPainter extends CustomPainter {
       }
       const headDuration = .045;
       final isHead = age < headDuration;
+      // All completed trails share this gentle pulse. Heads remain stable;
+      // their already-written letters form one softly blinking lower layer.
+      final sharedTrailFade =
+          .48 + .52 * (.5 + .5 * math.sin(progress * math.pi * 2));
       final opacity = isHead
           ? (isDark ? .92 : .86) - age / headDuration * .45
-          : .47 * (1 - (age - headDuration) / (lifetime - headDuration));
+          : .47 *
+                (1 - (age - headDuration) / (lifetime - headDuration)) *
+                sharedTrailFade;
       _paintMatrixGlyph(
         canvas: canvas,
         point: _matrixWavePoint(

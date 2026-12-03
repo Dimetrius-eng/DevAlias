@@ -5,7 +5,7 @@ abstract final class AppTheme {
   static const Color surface = Color(0xFF171E3B);
   static const Color mint = Color(0xFF51D6B5);
   static const Color coral = Color(0xFFFFA23A);
-  static const Color cloud = Color(0xFFF6F8FF);
+  static const Color cloud = Color(0xFFD9E9FF);
   static const Color textPrimary = Color(0xFF18213F);
 
   static ThemeData get light => _theme(Brightness.light, cloud);
@@ -15,9 +15,9 @@ abstract final class AppTheme {
     final isDark = brightness == Brightness.dark;
     final colors = ColorScheme.fromSeed(seedColor: mint, brightness: brightness)
         .copyWith(
-          primary: isDark ? mint : const Color(0xFF1976D2),
-          secondary: isDark ? coral : const Color(0xFF5AA9FF),
-          surface: isDark ? surface : Colors.white,
+          primary: isDark ? mint : const Color(0xFFEF7D00),
+          secondary: isDark ? coral : const Color(0xFF1E5FAE),
+          surface: isDark ? surface : const Color(0xFFBFD9FF),
         );
     return ThemeData(
       useMaterial3: true,
@@ -82,7 +82,7 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: isDark ? mint : const Color(0xFF1565C0),
+          foregroundColor: isDark ? mint : const Color(0xFFCC6500),
         ),
       ),
     );
