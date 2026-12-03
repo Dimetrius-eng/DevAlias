@@ -671,31 +671,24 @@ class _HomeBannerAd extends StatefulWidget {
 
 class _HomeBannerAdState extends State<_HomeBannerAd> {
   BannerAd? _banner;
-  var _requestedWidth = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final width = MediaQuery.sizeOf(context).width.truncate();
-    if (width != _requestedWidth) {
-      _requestedWidth = width;
-      _loadBanner(width);
+    if (_banner == null) {
+      _loadBanner();
     }
   }
 
-  Future<void> _loadBanner(int width) async {
+  void _loadBanner() {
     final adUnitId = _AdMobIds.bannerAdUnitId;
     if (adUnitId == null) {
-      return;
-    }
-    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
-    if (!mounted || size == null) {
       return;
     }
     final banner = BannerAd(
       adUnitId: adUnitId,
       request: const AdRequest(),
-      size: size,
+      size: AdSize.banner,
       listener: BannerAdListener(
         onAdLoaded: (ad) {
           if (mounted && identical(ad, _banner)) {
@@ -721,16 +714,19 @@ class _HomeBannerAdState extends State<_HomeBannerAd> {
   Widget build(BuildContext context) {
     final banner = _banner;
     return SizedBox(
-      height: banner?.size.height.toDouble() ?? 56,
-      child: banner == null
-          ? const SizedBox.shrink()
-          : Center(
-              child: SizedBox(
-                width: banner.size.width.toDouble(),
-                height: banner.size.height.toDouble(),
-                child: AdWidget(ad: banner),
+      height: banner?.size.height.toDouble() ?? 50,
+      child: ColoredBox(
+        color: Colors.white,
+        child: banner == null
+            ? const SizedBox.shrink()
+            : Center(
+                child: SizedBox(
+                  width: banner.size.width.toDouble(),
+                  height: banner.size.height.toDouble(),
+                  child: AdWidget(ad: banner),
+                ),
               ),
-            ),
+      ),
     );
   }
 }
