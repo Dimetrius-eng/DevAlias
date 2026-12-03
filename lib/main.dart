@@ -527,22 +527,29 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                             ],
                           ),
                         ),
-                        Positioned(
-                          bottom: widget.adsEnabled ? 8 : 18,
-                          left: 24,
-                          right: 24,
-                          child: const _CompanyMark(),
-                        ),
                       ],
                     ),
                   ),
-                  if (widget.adsEnabled)
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: SafeArea(top: false, child: _HomeBannerAd()),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: widget.adsEnabled ? 8 : 18,
+                            ),
+                            child: const _CompanyMark(),
+                          ),
+                          if (widget.adsEnabled) const _HomeBannerAd(),
+                        ],
+                      ),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -714,7 +721,7 @@ class _HomeBannerAdState extends State<_HomeBannerAd> {
   Widget build(BuildContext context) {
     final banner = _banner;
     return SizedBox(
-      height: 56,
+      height: banner?.size.height.toDouble() ?? 56,
       child: banner == null
           ? const SizedBox.shrink()
           : Center(
