@@ -565,14 +565,18 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required bool isDark,
   }) {
-    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;';
+    // The streams deliberately use only Latin code-like glyphs.  A bright
+    // leading glyph and a long fading tail reproduce the falling-rain effect
+    // while the enormous ambient timeline prevents a noticeable restart.
+    const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
     final fall = (progress * column.speed + column.phase) % 1;
-    final headY = (-.28 + fall * 1.56) * size.height;
+    final headY = (-.36 + fall * 1.76) * size.height;
     final x = column.x * size.width;
-    final changingSeed = (progress * 26).floor();
+    final changingSeed = (progress * 120).floor();
     for (var glyphIndex = 0; glyphIndex < column.length; glyphIndex++) {
       final y = headY - glyphIndex * column.spacing;
       final strength = 1 - glyphIndex / (column.length + 2);
+      final isHead = glyphIndex == 0;
       final character =
           characters[(changingSeed + columnIndex * 17 + glyphIndex * 11) %
               characters.length];
@@ -580,9 +584,12 @@ class _HomeBackdropPainter extends CustomPainter {
         text: TextSpan(
           text: character,
           style: TextStyle(
-            color: color.withValues(
-              alpha: (isDark ? .22 : .27) + strength * .46,
-            ),
+            color: (isHead ? Color.lerp(color, Colors.white, .42)! : color)
+                .withValues(
+                  alpha: isHead
+                      ? (isDark ? .88 : .82)
+                      : (isDark ? .08 : .1) + strength * .48,
+                ),
             fontSize: column.fontSize,
             fontWeight: FontWeight.w700,
             fontFamily: 'monospace',
@@ -620,104 +627,18 @@ class _MatrixColumnSpec {
   final double fontSize;
 }
 
-const _matrixColumns = <_MatrixColumnSpec>[
-  _MatrixColumnSpec(
-    x: .05,
-    speed: .78,
-    phase: .06,
-    length: 17,
-    spacing: 12,
-    fontSize: 10,
-  ),
-  _MatrixColumnSpec(
-    x: .12,
-    speed: 1.04,
-    phase: .48,
-    length: 23,
-    spacing: 11,
-    fontSize: 11,
-  ),
-  _MatrixColumnSpec(
-    x: .19,
-    speed: .66,
-    phase: .83,
-    length: 14,
-    spacing: 13,
-    fontSize: 9,
-  ),
-  _MatrixColumnSpec(
-    x: .28,
-    speed: .91,
-    phase: .29,
-    length: 21,
-    spacing: 12,
-    fontSize: 10,
-  ),
-  _MatrixColumnSpec(
-    x: .36,
-    speed: 1.14,
-    phase: .71,
-    length: 18,
-    spacing: 11,
-    fontSize: 10,
-  ),
-  _MatrixColumnSpec(
-    x: .44,
-    speed: .73,
-    phase: .14,
-    length: 25,
-    spacing: 10,
-    fontSize: 11,
-  ),
-  _MatrixColumnSpec(
-    x: .52,
-    speed: 1.07,
-    phase: .58,
-    length: 16,
-    spacing: 13,
-    fontSize: 9,
-  ),
-  _MatrixColumnSpec(
-    x: .61,
-    speed: .84,
-    phase: .91,
-    length: 22,
-    spacing: 11,
-    fontSize: 10,
-  ),
-  _MatrixColumnSpec(
-    x: .69,
-    speed: 1.18,
-    phase: .37,
-    length: 15,
-    spacing: 14,
-    fontSize: 9,
-  ),
-  _MatrixColumnSpec(
-    x: .77,
-    speed: .69,
-    phase: .66,
-    length: 24,
-    spacing: 10,
-    fontSize: 11,
-  ),
-  _MatrixColumnSpec(
-    x: .85,
-    speed: .97,
-    phase: .21,
-    length: 19,
-    spacing: 12,
-    fontSize: 10,
-  ),
-  _MatrixColumnSpec(
-    x: .93,
-    speed: .81,
-    phase: .77,
-    length: 17,
-    spacing: 13,
-    fontSize: 9,
-  ),
-];
+final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
+  return _MatrixColumnSpec(
+    // Keep the columns slightly irregular, rather than forming a mechanical
+    // grid. This makes the rain feel continuously generated.
+    x: .025 + index * .041 + (index.isEven ? .004 : 0),
+    speed: .72 + (index % 7) * .065,
+    phase: ((index * 37) % 101) / 101,
+    length: 22 + (index % 4) * 4,
+    spacing: 10 + (index % 3) * 1.4,
+    fontSize: 9.5 + (index % 3),
+  );
+});
 
 class _CodeMarkPainter extends CustomPainter {
   const _CodeMarkPainter({
