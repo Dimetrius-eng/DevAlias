@@ -31,20 +31,37 @@ class _GameSetupPageState extends State<GameSetupPage> {
   final Set<WordCategory> _selectedCategories = {WordCategory.generalIt};
 
   static const _teamAdjectives = [
+    'Космічні',
     'Кодові',
     'Бітові',
     'Хмарні',
-    'Сміливі',
     'Швидкі',
-    'Розумні',
+    'Нічні',
   ];
   static const _teamNouns = [
     'Лисиці',
-    'Бобри',
-    'Орбіти',
+    'Єноти',
     'Комети',
     'Пікселі',
     'Кванти',
+    'Дракони',
+  ];
+  static const _singleWordTeamNames = [
+    'Кіберкоти',
+    'Бітники',
+    'Пікселі',
+    'Квантики',
+    'Кодоїди',
+    'Нейрони',
+    'Алгоритми',
+    'Дебажники',
+    'Хакатонці',
+    'Компилятори',
+    'Баголови',
+    'Фаєрволи',
+    'Метеори',
+    'Робокоти',
+    'Турбобайти',
   ];
 
   @override
@@ -55,9 +72,11 @@ class _GameSetupPageState extends State<GameSetupPage> {
 
   String _nextTeamName() {
     for (var attempt = 0; attempt < 20; attempt++) {
-      final name =
-          '${_teamAdjectives[_random.nextInt(_teamAdjectives.length)]} '
-          '${_teamNouns[_random.nextInt(_teamNouns.length)]}';
+      final useSingleWord = _random.nextInt(4) != 0;
+      final name = useSingleWord
+          ? _singleWordTeamNames[_random.nextInt(_singleWordTeamNames.length)]
+          : '${_teamAdjectives[_random.nextInt(_teamAdjectives.length)]} '
+                '${_teamNouns[_random.nextInt(_teamNouns.length)]}';
       if (!_teamNames.contains(name)) return name;
     }
     return 'Команда ${_teamNames.length + 1}';
