@@ -528,23 +528,21 @@ class _DevAliasHomePageState extends State<DevAliasHomePage>
                           ),
                         ),
                         Positioned(
-                          bottom: 0,
+                          bottom: widget.adsEnabled ? 64 : 18,
                           left: 24,
                           right: 24,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.only(bottom: 8),
-                                child: _CompanyMark(),
-                              ),
-                              if (widget.adsEnabled) const _HomeBannerAd(),
-                            ],
-                          ),
+                          child: const _CompanyMark(),
                         ),
                       ],
                     ),
                   ),
+                  if (widget.adsEnabled)
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: SafeArea(top: false, child: _HomeBannerAd()),
+                    ),
                 ],
               ),
             ),
@@ -618,8 +616,8 @@ class _CompanyMark extends StatelessWidget {
       child: Semantics(
         label: 'Dimetrius Engine',
         child: SizedBox(
-          width: 164,
-          height: 32,
+          width: 190,
+          height: 34,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.bottomCenter,
@@ -638,7 +636,7 @@ class _CompanyMark extends StatelessWidget {
               ),
               Positioned(
                 top: 0,
-                right: -4,
+                right: 4,
                 child: Text(
                   'engine',
                   style: TextStyle(
@@ -1000,52 +998,19 @@ class _MoreMenu extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text(
-              'Ще можливості',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Профіль, результати та гра з друзями.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text('Налаштування', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 14),
             _MenuTile(
               icon: Icons.person_outline_rounded,
               label: 'Обліковий запис',
               onTap: () => onOpen(const AccountPage()),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Тема оформлення',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  icon: Icon(Icons.brightness_auto_rounded),
-                  label: Text('Системна'),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.light,
-                  icon: Icon(Icons.light_mode_rounded),
-                  label: Text('Світла'),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  icon: Icon(Icons.dark_mode_rounded),
-                  label: Text('Темна'),
-                ),
-              ],
-              selected: {themeMode},
-              showSelectedIcon: false,
-              onSelectionChanged: onThemeModeChanged == null
-                  ? null
-                  : (selection) => onThemeModeChanged!(selection.single),
-            ),
             const Divider(height: 28),
+            _MenuTile(
+              icon: _themeIcon,
+              label: 'Тема: $_themeLabel',
+              onTap: () => _showThemePicker(context),
+            ),
             _MenuTile(
               icon: Icons.person_rounded,
               label: 'Мій профіль',
@@ -1078,11 +1043,6 @@ class _MoreMenu extends StatelessWidget {
             ),
             const Divider(height: 28),
             _MenuTile(
-              icon: Icons.help_outline_rounded,
-              label: 'Як грати',
-              onTap: () => onOpen(const HowToPlayPage()),
-            ),
-            _MenuTile(
               icon: Icons.privacy_tip_outlined,
               label: 'Політика приватності',
               onTap: () => onOpen(const PrivacyPolicyPage()),
@@ -1091,6 +1051,63 @@ class _MoreMenu extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String get _themeLabel => switch (themeMode) {
+    ThemeMode.system => 'Системна',
+    ThemeMode.light => 'Світла',
+    ThemeMode.dark => 'Темна',
+  };
+
+  IconData get _themeIcon => switch (themeMode) {
+    ThemeMode.system => Icons.brightness_auto_rounded,
+    ThemeMode.light => Icons.light_mode_rounded,
+    ThemeMode.dark => Icons.dark_mode_rounded,
+  };
+
+  Future<void> _showThemePicker(BuildContext context) async {
+    final selection = await showModalBottomSheet<ThemeMode>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Text(
+              'Тема оформлення',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            RadioGroup<ThemeMode>(
+              groupValue: themeMode,
+              onChanged: (value) => Navigator.of(context).pop(value),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final option in ThemeMode.values)
+                    RadioListTile<ThemeMode>(
+                      value: option,
+                      title: Text(switch (option) {
+                        ThemeMode.system => 'Системна',
+                        ThemeMode.light => 'Світла',
+                        ThemeMode.dark => 'Темна',
+                      }),
+                      secondary: Icon(switch (option) {
+                        ThemeMode.system => Icons.brightness_auto_rounded,
+                        ThemeMode.light => Icons.light_mode_rounded,
+                        ThemeMode.dark => Icons.dark_mode_rounded,
+                      }),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (selection != null) {
+      onThemeModeChanged?.call(selection);
+    }
   }
 }
 

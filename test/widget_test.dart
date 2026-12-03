@@ -44,9 +44,10 @@ void main() {
     await tester.tap(find.byTooltip('Ще можливості'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Налаштування'), findsOneWidget);
     expect(find.text('Мій профіль'), findsOneWidget);
     expect(find.text('Серверний словник'), findsOneWidget);
-    expect(find.text('Як грати'), findsOneWidget);
+    expect(find.text('Як грати'), findsNothing);
   });
 
   testWidgets('New game page lets a player choose turn duration', (
@@ -100,6 +101,10 @@ void main() {
 
     expect(find.byTooltip('Ще можливості'), findsOneWidget);
     await tester.tap(find.byTooltip('Ще можливості'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Тема: Системна'), findsOneWidget);
+    await tester.tap(find.text('Тема: Системна'));
     await tester.pumpAndSettle();
 
     expect(find.text('Системна'), findsOneWidget);
