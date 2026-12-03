@@ -9,6 +9,7 @@ import '../domain/game_settings.dart';
 import '../domain/game_word.dart';
 import '../domain/round_word_result.dart';
 import '../domain/saved_game.dart';
+import '../domain/team.dart';
 import '../platform/game_feedback.dart';
 import '../platform/native_game_core.dart';
 
@@ -35,6 +36,7 @@ class _GamePageState extends State<GamePage> {
   var _roundIndex = 0;
   var _firstTeamScore = 0;
   var _secondTeamScore = 0;
+  late List<int> _teamScores;
   late int _secondsRemaining;
   Timer? _roundTimer;
   var _isPaused = false;
@@ -59,29 +61,17 @@ class _GamePageState extends State<GamePage> {
     return widget.words[_currentWordIndex];
   }
 
-  bool get _isFirstTeamTurn =>
-      _nativeSession?.currentTeamIndex == 0 ||
-      (_nativeSession == null && _roundIndex.isEven);
-  int get _teamRoundNumber =>
-      _nativeSession?.currentRound ?? _roundIndex ~/ 2 + 1;
-  int get _savedRoundIndex => _nativeSession == null
-      ? _roundIndex
-      : (_nativeSession!.currentRound - 1) * 2 +
-            _nativeSession!.currentTeamIndex;
-  int get _totalTurnCount => widget.settings.roundCount * 2;
-  bool get _isFinalRound => _nativeSession != null
-      ? _nativeSession!.currentRound == widget.settings.roundCount &&
-            _nativeSession!.currentTeamIndex == 1
-      : _roundIndex + 1 == _totalTurnCount;
-  String get _activeTeamName => _isFirstTeamTurn
-      ? widget.settings.firstTeam.name
-      : widget.settings.secondTeam.name;
+  int get _activeTeamIndex => _roundIndex % widget.settings.teams.length;
+  int get _teamRoundNumber => _roundIndex ~/ widget.settings.teams.length + 1;
+  int get _savedRoundIndex => _roundIndex;
+  bool get _isFinalRound =>
+      _teamScores.any((score) => score >= widget.settings.targetScore);
+  String get _activeTeamName => widget.settings.teams[_activeTeamIndex].name;
   int get _firstTeamDisplayedScore =>
       _nativeSession?.scoreForTeam(0) ?? _firstTeamScore;
   int get _secondTeamDisplayedScore =>
       _nativeSession?.scoreForTeam(1) ?? _secondTeamScore;
-  int get _activeTeamScore =>
-      _isFirstTeamTurn ? _firstTeamDisplayedScore : _secondTeamDisplayedScore;
+  int get _activeTeamScore => _teamScores[_activeTeamIndex];
 
   String get _formattedTime {
     final minutes = _secondsRemaining ~/ 60;
@@ -96,6 +86,7 @@ class _GamePageState extends State<GamePage> {
     super.initState();
     final savedGame = widget.initialGame;
     if (savedGame == null) {
+      _teamScores = List.filled(widget.settings.teams.length, 0);
       _secondsRemaining = widget.settings.roundDuration.inSeconds;
       _createNativeSession();
     } else {
@@ -116,6 +107,11 @@ class _GamePageState extends State<GamePage> {
   }
 
   void _createNativeSession() {
+    // The Dart loop is shared by every team count. The native core remains
+    // available to the project but its legacy ABI is two-team only.
+    if (widget.settings.teams.length >= 2) {
+      return;
+    }
     final session = NativeGameCore.instance.createSession(
       words: widget.words,
       roundsPerTeam: widget.settings.roundCount,
@@ -139,12 +135,20 @@ class _GamePageState extends State<GamePage> {
     _roundIndex = savedGame.roundIndex;
     _firstTeamScore = savedGame.firstTeamScore;
     _secondTeamScore = savedGame.secondTeamScore;
+    _teamScores = List<int>.from(savedGame.teamScores);
+    while (_teamScores.length < widget.settings.teams.length) {
+      _teamScores.add(0);
+    }
     _secondsRemaining = savedGame.secondsRemaining;
     _isPaused = savedGame.isPaused;
     _isRoundFinished = savedGame.isRoundFinished;
     _roundHistory.addAll(savedGame.roundHistory);
     _gameHistory.addAll(savedGame.gameHistory);
     _completedRoundHistories.addAll(savedGame.completedRoundHistories);
+
+    if (widget.settings.teams.length >= 2) {
+      return;
+    }
 
     final session = NativeGameCore.instance.createSession(
       words: widget.words,
@@ -232,9 +236,7 @@ class _GamePageState extends State<GamePage> {
 
     setState(() {
       _completedRoundHistories.add(List.unmodifiable(_roundHistory));
-      if (nativeSession == null) {
-        _roundIndex += 1;
-      }
+      _roundIndex += 1;
       _secondsRemaining = widget.settings.roundDuration.inSeconds;
       _isPaused = false;
       _isRoundFinished = false;
@@ -285,6 +287,7 @@ class _GamePageState extends State<GamePage> {
       _roundIndex = 0;
       _firstTeamScore = 0;
       _secondTeamScore = 0;
+      _teamScores = List.filled(widget.settings.teams.length, 0);
       _secondsRemaining = widget.settings.roundDuration.inSeconds;
       _isPaused = false;
       _isRoundFinished = false;
@@ -327,11 +330,9 @@ class _GamePageState extends State<GamePage> {
       _roundHistory.add(wordResult);
       _gameHistory.add(wordResult);
       if (nativeSession == null && isGuessed) {
-        if (_isFirstTeamTurn) {
-          _firstTeamScore += 1;
-        } else {
-          _secondTeamScore += 1;
-        }
+        _teamScores[_activeTeamIndex] += 1;
+        _firstTeamScore = _teamScores[0];
+        _secondTeamScore = _teamScores[1];
       }
       if (nativeSession == null) {
         _currentWordIndex = (_currentWordIndex + 1) % widget.words.length;
@@ -352,6 +353,7 @@ class _GamePageState extends State<GamePage> {
       roundIndex: _savedRoundIndex,
       firstTeamScore: _firstTeamDisplayedScore,
       secondTeamScore: _secondTeamDisplayedScore,
+      teamScores: _teamScores,
       secondsRemaining: _secondsRemaining,
       isPaused: _isPaused,
       isRoundFinished: _isRoundFinished,
@@ -381,7 +383,9 @@ class _GamePageState extends State<GamePage> {
           onPressed: _leaveGame,
           tooltip: 'Вийти з гри',
         ),
-        title: Text('Раунд $_teamRoundNumber із ${widget.settings.roundCount}'),
+        title: Text(
+          'Хід $_teamRoundNumber • до ${widget.settings.targetScore}',
+        ),
         actions: [
           IconButton(
             icon: Icon(
@@ -411,8 +415,14 @@ class _GamePageState extends State<GamePage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${widget.settings.firstTeam.name}: $_firstTeamDisplayedScore  •  '
-                '${widget.settings.secondTeam.name}: $_secondTeamDisplayedScore',
+                widget.settings.teams
+                    .asMap()
+                    .entries
+                    .map(
+                      (entry) =>
+                          '${entry.value.name}: ${_teamScores[entry.key]}',
+                    )
+                    .join('  •  '),
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
@@ -460,13 +470,8 @@ class _GamePageState extends State<GamePage> {
                         child: _isRoundFinished
                             ? _isGameFinished
                                   ? _GameFinishedContent(
-                                      firstTeamName:
-                                          widget.settings.firstTeam.name,
-                                      firstTeamScore: _firstTeamDisplayedScore,
-                                      secondTeamName:
-                                          widget.settings.secondTeam.name,
-                                      secondTeamScore:
-                                          _secondTeamDisplayedScore,
+                                      teams: widget.settings.teams,
+                                      scores: _teamScores,
                                       history: List.unmodifiable(_gameHistory),
                                       onReplay: _restartGame,
                                       onReturnToSetup: () =>
@@ -666,32 +671,28 @@ class _RoundFinishedContent extends StatelessWidget {
 
 class _GameFinishedContent extends StatelessWidget {
   const _GameFinishedContent({
-    required this.firstTeamName,
-    required this.firstTeamScore,
-    required this.secondTeamName,
-    required this.secondTeamScore,
+    required this.teams,
+    required this.scores,
     required this.history,
     required this.onReplay,
     required this.onReturnToSetup,
   });
 
-  final String firstTeamName;
-  final int firstTeamScore;
-  final String secondTeamName;
-  final int secondTeamScore;
+  final List<Team> teams;
+  final List<int> scores;
   final List<RoundWordResult> history;
   final VoidCallback onReplay;
   final VoidCallback onReturnToSetup;
 
   String get _winnerText {
-    if (firstTeamScore == secondTeamScore) {
-      return 'Нічия';
-    }
-
-    final winner = firstTeamScore > secondTeamScore
-        ? firstTeamName
-        : secondTeamName;
-    return '$winner перемагає';
+    final bestScore = scores.reduce(
+      (left, right) => left > right ? left : right,
+    );
+    final winners = <String>[
+      for (var index = 0; index < teams.length; index++)
+        if (scores[index] == bestScore) teams[index].name,
+    ];
+    return winners.length == 1 ? '${winners.single} перемагає' : 'Нічия';
   }
 
   @override
@@ -704,8 +705,8 @@ class _GameFinishedContent extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 16),
-        Text('$firstTeamName: $firstTeamScore'),
-        Text('$secondTeamName: $secondTeamScore'),
+        for (var index = 0; index < teams.length; index++)
+          Text('${teams[index].name}: ${scores[index]}'),
         const SizedBox(height: 20),
         Text(_winnerText, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 28),

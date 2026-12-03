@@ -13,13 +13,17 @@ class SavedGame {
     required this.roundIndex,
     required this.firstTeamScore,
     required this.secondTeamScore,
+    List<int>? teamScores,
     required this.secondsRemaining,
     required this.isPaused,
     required this.isRoundFinished,
     required List<RoundWordResult> roundHistory,
     required List<RoundWordResult> gameHistory,
     required List<List<RoundWordResult>> completedRoundHistories,
-  }) : words = List.unmodifiable(words),
+  }) : teamScores = List.unmodifiable(
+         teamScores ?? [firstTeamScore, secondTeamScore],
+       ),
+       words = List.unmodifiable(words),
        roundHistory = List.unmodifiable(roundHistory),
        gameHistory = List.unmodifiable(gameHistory),
        completedRoundHistories = List<List<RoundWordResult>>.unmodifiable(
@@ -34,6 +38,7 @@ class SavedGame {
   final int roundIndex;
   final int firstTeamScore;
   final int secondTeamScore;
+  final List<int> teamScores;
   final int secondsRemaining;
   final bool isPaused;
   final bool isRoundFinished;
@@ -50,8 +55,10 @@ class SavedGame {
       'settings': {
         'firstTeam': settings.firstTeam.name,
         'secondTeam': settings.secondTeam.name,
+        'teams': settings.teams.map((team) => team.name).toList(),
         'roundDurationSeconds': settings.roundDuration.inSeconds,
         'roundCount': settings.roundCount,
+        'targetScore': settings.targetScore,
         'difficulty': settings.difficulty.name,
         'categories': settings.categories
             .map((category) => category.name)
@@ -62,6 +69,7 @@ class SavedGame {
       'roundIndex': roundIndex,
       'firstTeamScore': firstTeamScore,
       'secondTeamScore': secondTeamScore,
+      'teamScores': teamScores,
       'secondsRemaining': secondsRemaining,
       'isPaused': isPaused,
       'isRoundFinished': isRoundFinished,
@@ -80,12 +88,21 @@ class SavedGame {
 
     return SavedGame(
       settings: GameSettings(
-        firstTeam: Team(name: _string(settingsJson['firstTeam'])),
-        secondTeam: Team(name: _string(settingsJson['secondTeam'])),
+        teams: settingsJson['teams'] is List
+            ? _list(settingsJson['teams'])
+                  .map((value) => Team(name: _string(value)))
+                  .toList()
+            : [
+                Team(name: _string(settingsJson['firstTeam'])),
+                Team(name: _string(settingsJson['secondTeam'])),
+              ],
         roundDuration: Duration(
           seconds: _int(settingsJson['roundDurationSeconds']),
         ),
         roundCount: _int(settingsJson['roundCount']),
+        targetScore: settingsJson['targetScore'] is int
+            ? _int(settingsJson['targetScore'])
+            : 10,
         difficulty: Difficulty.values.byName(
           _string(settingsJson['difficulty']),
         ),
@@ -98,6 +115,9 @@ class SavedGame {
       roundIndex: _int(json['roundIndex']),
       firstTeamScore: _int(json['firstTeamScore']),
       secondTeamScore: _int(json['secondTeamScore']),
+      teamScores: json['teamScores'] is List
+          ? _list(json['teamScores']).map(_int).toList()
+          : [_int(json['firstTeamScore']), _int(json['secondTeamScore'])],
       secondsRemaining: _int(json['secondsRemaining']),
       isPaused: _bool(json['isPaused']),
       isRoundFinished: _bool(json['isRoundFinished']),

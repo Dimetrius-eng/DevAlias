@@ -21,19 +21,17 @@ class _GameSetupPageState extends State<GameSetupPage> {
   final _wordRepository = const OfflineFirstWordRepository(
     cache: SqliteDictionaryCache(),
   );
-  String _firstTeamName = 'Команда 1';
-  String _secondTeamName = 'Команда 2';
+  final List<String> _teamNames = ['Команда 1', 'Команда 2'];
   int _roundDurationSeconds = 60;
-  int _roundCount = 3;
+  int _targetScore = 10;
   Difficulty _difficulty = Difficulty.medium;
   final Set<WordCategory> _selectedCategories = {WordCategory.generalIt};
 
   GameSettings get _gameSettings {
     return GameSettings(
-      firstTeam: Team(name: _firstTeamName),
-      secondTeam: Team(name: _secondTeamName),
+      teams: _teamNames.map((name) => Team(name: name.trim())).toList(),
       roundDuration: Duration(seconds: _roundDurationSeconds),
-      roundCount: _roundCount,
+      targetScore: _targetScore,
       difficulty: _difficulty,
       categories: _selectedCategories,
     );
@@ -103,27 +101,37 @@ class _GameSetupPageState extends State<GameSetupPage> {
               title: 'Команди',
               child: Column(
                 children: [
-                  TextFormField(
-                    initialValue: _firstTeamName,
-                    decoration: const InputDecoration(
-                      labelText: 'Перша команда',
-                      prefixIcon: Icon(Icons.looks_one_rounded),
+                  for (var index = 0; index < _teamNames.length; index++) ...[
+                    TextFormField(
+                      key: ValueKey('team-$index'),
+                      initialValue: _teamNames[index],
+                      decoration: InputDecoration(
+                        labelText: 'Команда ${index + 1}',
+                        prefixIcon: Icon(Icons.groups_rounded),
+                        suffixIcon: _teamNames.length > 2
+                            ? IconButton(
+                                tooltip: 'Видалити команду',
+                                onPressed: () =>
+                                    setState(() => _teamNames.removeAt(index)),
+                                icon: const Icon(Icons.remove_circle_outline),
+                              )
+                            : null,
+                      ),
+                      textInputAction: index + 1 == _teamNames.length
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      onChanged: (value) => _teamNames[index] = value,
                     ),
-                    textInputAction: TextInputAction.next,
-                    onChanged: (value) {
-                      setState(() => _firstTeamName = value.trim());
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: _secondTeamName,
-                    decoration: const InputDecoration(
-                      labelText: 'Друга команда',
-                      prefixIcon: Icon(Icons.looks_two_rounded),
-                    ),
-                    onChanged: (value) {
-                      setState(() => _secondTeamName = value.trim());
-                    },
+                    if (index + 1 < _teamNames.length)
+                      const SizedBox(height: 12),
+                  ],
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => setState(() {
+                      _teamNames.add('Команда ${_teamNames.length + 1}');
+                    }),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Додати команду'),
                   ),
                 ],
               ),
@@ -131,33 +139,29 @@ class _GameSetupPageState extends State<GameSetupPage> {
             const SizedBox(height: 16),
             _SettingCard(
               icon: Icons.timer_outlined,
-              title: 'Тривалість раунду',
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 30, label: Text('30 с')),
-                  ButtonSegment(value: 60, label: Text('60 с')),
-                  ButtonSegment(value: 90, label: Text('90 с')),
-                ],
-                selected: {_roundDurationSeconds},
-                onSelectionChanged: (selection) {
-                  setState(() => _roundDurationSeconds = selection.first);
-                },
+              title: 'Час ходу: $_roundDurationSeconds с',
+              child: Slider(
+                min: 15,
+                max: 120,
+                divisions: 21,
+                value: _roundDurationSeconds.toDouble(),
+                label: '$_roundDurationSeconds с',
+                onChanged: (value) =>
+                    setState(() => _roundDurationSeconds = value.round()),
               ),
             ),
             const SizedBox(height: 16),
             _SettingCard(
-              icon: Icons.repeat_rounded,
-              title: 'Раундів для кожної команди',
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 1, label: Text('1')),
-                  ButtonSegment(value: 3, label: Text('3')),
-                  ButtonSegment(value: 5, label: Text('5')),
-                ],
-                selected: {_roundCount},
-                onSelectionChanged: (selection) {
-                  setState(() => _roundCount = selection.first);
-                },
+              icon: Icons.emoji_events_outlined,
+              title: 'Очок до перемоги: $_targetScore',
+              child: Slider(
+                min: 10,
+                max: 200,
+                divisions: 19,
+                value: _targetScore.toDouble(),
+                label: '$_targetScore',
+                onChanged: (value) =>
+                    setState(() => _targetScore = value.round()),
               ),
             ),
             const SizedBox(height: 16),

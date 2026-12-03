@@ -46,7 +46,7 @@ void main() {
     expect(find.text('Як грати'), findsOneWidget);
   });
 
-  testWidgets('New game page lets a player choose round duration', (
+  testWidgets('New game page lets a player choose turn duration', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const DevAliasApp(reduceMotion: true));
@@ -57,15 +57,10 @@ void main() {
 
     expect(find.text('Налаштування гри'), findsOneWidget);
 
-    await tester.tap(find.text('90 с'));
+    final slider = find.byType(Slider).first;
+    await tester.drag(slider, const Offset(80, 0));
     await tester.pump();
-
-    final durationSelector = find
-        .byWidgetPredicate((widget) => widget is SegmentedButton<int>)
-        .first;
-    expect(tester.widget<SegmentedButton<int>>(durationSelector).selected, {
-      90,
-    });
+    expect(find.textContaining('Час ходу:'), findsOneWidget);
   });
 
   testWidgets('Home theme control overrides the system theme', (
@@ -94,7 +89,7 @@ void main() {
     await tester.tap(find.text('Почати гру'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Раунд 1 із 3'), findsOneWidget);
+    expect(find.text('Хід 1 • до 10'), findsOneWidget);
     expect(find.text('Команда 1 пояснює'), findsOneWidget);
     expect(find.text('Алгоритм'), findsOneWidget);
     expect(find.text('Команда 1: 0  •  Команда 2: 0'), findsOneWidget);
@@ -233,7 +228,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Раунд 1 із 2'), findsOneWidget);
+    expect(find.text('Хід 1 • до 10'), findsOneWidget);
     expect(find.text('Backend пояснює'), findsOneWidget);
     expect(find.text('Frontend: 1  •  Backend: 0'), findsOneWidget);
     expect(find.text('00:37'), findsOneWidget);
@@ -285,14 +280,14 @@ void main() {
     expect(find.text('Друге слово'), findsOneWidget);
   });
 
-  testWidgets('Each team plays every selected round before the game ends', (
+  testWidgets('Teams rotate until one reaches the target score', (
     WidgetTester tester,
   ) async {
     final settings = GameSettings(
       firstTeam: const Team(name: 'Команда 1'),
       secondTeam: const Team(name: 'Команда 2'),
       roundDuration: const Duration(seconds: 1),
-      roundCount: 2,
+      targetScore: 1,
       difficulty: Difficulty.medium,
       categories: {WordCategory.generalIt},
     );
@@ -312,28 +307,6 @@ void main() {
     );
     await tester.tap(find.text('Вгадано'));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Наступний раунд'));
-    await tester.pump();
-
-    expect(find.text('Раунд 1 із 2'), findsOneWidget);
-    expect(find.text('Команда 2 пояснює'), findsOneWidget);
-    expect(find.text('Команда 1: 1  •  Команда 2: 0'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Наступний раунд'));
-    await tester.pump();
-
-    expect(find.text('Раунд 2 із 2'), findsOneWidget);
-    expect(find.text('Команда 1 пояснює'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('Наступний раунд'));
-    await tester.pump();
-
-    expect(find.text('Раунд 2 із 2'), findsOneWidget);
-    expect(find.text('Команда 2 пояснює'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Показати підсумок партії'));
     await tester.pump();
 
@@ -347,7 +320,7 @@ void main() {
     await tester.tap(replayButton);
     await tester.pump();
 
-    expect(find.text('Раунд 1 із 2'), findsOneWidget);
+    expect(find.text('Хід 1 • до 1'), findsOneWidget);
     expect(find.text('Команда 1 пояснює'), findsOneWidget);
     expect(find.text('Команда 1: 0  •  Команда 2: 0'), findsOneWidget);
     expect(find.text('00:01'), findsOneWidget);
