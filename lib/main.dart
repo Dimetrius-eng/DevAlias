@@ -571,8 +571,10 @@ class _HomeBackdropPainter extends CustomPainter {
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
     final elapsed = progress * column.speed + column.phase;
     final generation = elapsed.floor();
-    final phase = elapsed - generation;
-    _paintCompleteMatrixWave(
+    // A glyph is rendered only inside its own lifetime. Rendering the current
+    // and immediately preceding generation is enough: once a glyph expires,
+    // no later cycle can bring that exact glyph back.
+    _paintMatrixGeneration(
       canvas: canvas,
       size: size,
       column: column,
@@ -580,27 +582,47 @@ class _HomeBackdropPainter extends CustomPainter {
       generation: generation - 1,
       characters: characters,
       color: color,
-      phase: phase,
+      elapsed: elapsed,
+      isDark: isDark,
     );
+    _paintMatrixGeneration(
+      canvas: canvas,
+      size: size,
+      column: column,
+      columnIndex: columnIndex,
+      generation: generation,
+      characters: characters,
+      color: color,
+      elapsed: elapsed,
+      isDark: isDark,
+    );
+  }
 
-    // Start a new head immediately when the prior wave ends: no visible
-    // pause, only a continuous water-like flow across the backdrop.
-    final headPosition = phase * 1.18;
-    final revealed = (headPosition * (column.length - 1)).floor().clamp(
-      -1,
-      column.length - 1,
-    );
-    for (var slot = 0; slot <= revealed; slot++) {
-      final age = (revealed - slot) / (column.length - 1);
-      final isHead = slot == revealed && headPosition <= 1;
-      final postPassFade = headPosition <= 1
-          ? 1.0
-          : (1 -
-                    (headPosition - 1) / .18 -
-                    ((slot * 7 + columnIndex * 3) % column.length) /
-                        column.length *
-                        .38)
-                .clamp(0.0, 1.0);
+  void _paintMatrixGeneration({
+    required Canvas canvas,
+    required Size size,
+    required _MatrixColumnSpec column,
+    required int columnIndex,
+    required int generation,
+    required String characters,
+    required Color color,
+    required double elapsed,
+    required bool isDark,
+  }) {
+    for (var slot = 0; slot < column.length; slot++) {
+      // The head reaches slots in order. Earlier letters therefore receive a
+      // larger age and fade sooner by exactly their appearance offset.
+      final appearedAt = generation + slot / (column.length - 1) / 1.18;
+      final age = elapsed - appearedAt;
+      const lifetime = 1.0;
+      if (age < 0 || age >= lifetime) {
+        continue;
+      }
+      const headDuration = .045;
+      final isHead = age < headDuration;
+      final opacity = isHead
+          ? (isDark ? .92 : .86) - age / headDuration * .45
+          : .47 * (1 - (age - headDuration) / (lifetime - headDuration));
       _paintMatrixGlyph(
         canvas: canvas,
         point: _matrixWavePoint(
@@ -615,46 +637,7 @@ class _HomeBackdropPainter extends CustomPainter {
                 characters.length],
         color: isHead ? Color.lerp(color, Colors.white, .42)! : color,
         fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
-        opacity:
-            (isHead ? (isDark ? .9 : .84) : .1 + (1 - age) * .34) *
-            postPassFade,
-      );
-    }
-  }
-
-  void _paintCompleteMatrixWave({
-    required Canvas canvas,
-    required Size size,
-    required _MatrixColumnSpec column,
-    required int columnIndex,
-    required int generation,
-    required String characters,
-    required Color color,
-    required double phase,
-  }) {
-    for (var slot = 0; slot < column.length; slot++) {
-      // Fade each previous glyph on its own schedule. The completed wave
-      // dissolves naturally rather than disappearing as one whole row.
-      final fadeStart =
-          ((slot * 17 + columnIndex * 11) % column.length) /
-          column.length *
-          .42;
-      final fadeProgress = ((phase - fadeStart) / .62).clamp(0.0, 1.0);
-      _paintMatrixGlyph(
-        canvas: canvas,
-        point: _matrixWavePoint(
-          size: size,
-          column: column,
-          columnIndex: columnIndex,
-          generation: generation,
-          slot: slot,
-        ),
-        character:
-            characters[(generation * 29 + columnIndex * 17 + slot * 11) %
-                characters.length],
-        color: color,
-        fontSize: column.fontSize + (slot % 7 == 0 ? 1.8 : 0),
-        opacity: .15 * (1 - fadeProgress),
+        opacity: opacity,
       );
     }
   }
@@ -738,7 +721,7 @@ final _matrixColumns = List<_MatrixColumnSpec>.generate(20, (index) {
     // down-left drift, their paths cover the entire top panel rather than a
     // single diagonal stripe.
     x: .08 + ((index * 53) % 101) / 100 * 1.34,
-    speed: 1.12 + (index % 7) * .09,
+    speed: 2.8 + (index % 7) * .12,
     phase: ((index * 37) % 101) / 101,
     length: 26 + (index % 4) * 4,
     spacing: .027 + (index % 3) * .004,
