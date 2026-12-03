@@ -395,6 +395,7 @@ class _BrandHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       height: 230,
       child: Stack(
@@ -403,12 +404,11 @@ class _BrandHero extends StatelessWidget {
           CustomPaint(
             size: const Size.square(218),
             painter: _CodeMarkPainter(
-              color: scheme.primary.withValues(
-                alpha: .72 - (.42 * drawProgress),
-              ),
-              maskColor: Theme.of(context).brightness == Brightness.dark
+              color: (isDark ? scheme.primary : const Color(0xFFFFB14D))
+                  .withValues(alpha: isDark ? .72 - (.42 * drawProgress) : .52 - (.2 * drawProgress)),
+              maskColor: isDark
                   ? const Color(0xFF20365E)
-                  : const Color(0xFF2E75C4),
+                  : const Color(0xFF6FA9E3),
               progress: drawProgress,
             ),
           ),
@@ -421,7 +421,7 @@ class _BrandHero extends StatelessWidget {
                 fontSize: 46,
                 letterSpacing: -1.8,
                 color: Colors.white,
-                shadows: Theme.of(context).brightness == Brightness.dark
+                shadows: isDark
                     ? const [Shadow(color: Color(0x99000000), blurRadius: 12)]
                     : null,
               ),
@@ -520,9 +520,9 @@ class _HomeBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final top = Paint()
-      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFF2E75C4);
+      ..color = isDark ? const Color(0xFF20365E) : const Color(0xFF6FA9E3);
     final lower = Paint()
-      ..color = isDark ? const Color(0xFF111935) : const Color(0xFF1A539A);
+      ..color = isDark ? const Color(0xFF111935) : const Color(0xFF4D8FD2);
     final split = Path()
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
@@ -563,16 +563,15 @@ class _HomeBackdropPainter extends CustomPainter {
     required Color color,
     required bool isDark,
   }) {
-    // Long, staggered vertical streams produce the fixed matrix-rain variant.
+    // Soft staggered vertical streams are the original matrix-rain variant.
     const characters = 'abcdefghijklmnopqrstuvwxyz0123456789{}[]<>/#@*+=;:|~';
     final fall = (progress * column.speed + column.phase) % 1;
-    final headY = (-.36 + fall * 1.76) * size.height;
+    final headY = (-.28 + fall * 1.56) * size.height;
     final x = column.x * size.width;
-    final changingSeed = (progress * 120).floor();
+    final changingSeed = (progress * 26).floor();
     for (var slot = 0; slot < column.length; slot++) {
       final y = headY - slot * column.spacing;
       final strength = 1 - slot / (column.length + 2);
-      final isHead = slot == 0;
       final character =
           characters[(changingSeed + columnIndex * 17 + slot * 11) %
               characters.length];
@@ -580,11 +579,11 @@ class _HomeBackdropPainter extends CustomPainter {
         text: TextSpan(
           text: character,
           style: TextStyle(
-            color: (isHead ? Color.lerp(color, Colors.white, .42)! : color)
+            color: (slot == 0 && !isDark
+                    ? const Color(0xFFFFE1AA)
+                    : color)
                 .withValues(
-                  alpha: isHead
-                      ? (isDark ? .88 : .82)
-                      : (isDark ? .08 : .1) + strength * .48,
+                  alpha: (isDark ? .22 : .3) + strength * .52,
                 ),
             fontSize: column.fontSize,
             fontWeight: FontWeight.w700,
@@ -623,18 +622,20 @@ class _MatrixColumnSpec {
   final double fontSize;
 }
 
-final _matrixColumns = List<_MatrixColumnSpec>.generate(24, (index) {
-  return _MatrixColumnSpec(
-    // Keep the columns slightly irregular, rather than forming a mechanical
-    // grid. This makes the rain feel continuously generated.
-    x: .025 + index * .041 + (index.isEven ? .004 : 0),
-    speed: .72 + (index % 7) * .065,
-    phase: ((index * 37) % 101) / 101,
-    length: 22 + (index % 4) * 4,
-    spacing: 10 + (index % 3) * 1.4,
-    fontSize: 9.5 + (index % 3),
-  );
-});
+const _matrixColumns = <_MatrixColumnSpec>[
+  _MatrixColumnSpec(x: .05, speed: .78, phase: .06, length: 17, spacing: 12, fontSize: 10),
+  _MatrixColumnSpec(x: .12, speed: 1.04, phase: .48, length: 23, spacing: 11, fontSize: 11),
+  _MatrixColumnSpec(x: .19, speed: .66, phase: .83, length: 14, spacing: 13, fontSize: 9),
+  _MatrixColumnSpec(x: .28, speed: .91, phase: .29, length: 21, spacing: 12, fontSize: 10),
+  _MatrixColumnSpec(x: .36, speed: 1.14, phase: .71, length: 18, spacing: 11, fontSize: 10),
+  _MatrixColumnSpec(x: .44, speed: .73, phase: .14, length: 25, spacing: 10, fontSize: 11),
+  _MatrixColumnSpec(x: .52, speed: 1.07, phase: .58, length: 16, spacing: 13, fontSize: 9),
+  _MatrixColumnSpec(x: .61, speed: .84, phase: .91, length: 22, spacing: 11, fontSize: 10),
+  _MatrixColumnSpec(x: .69, speed: 1.18, phase: .37, length: 15, spacing: 14, fontSize: 9),
+  _MatrixColumnSpec(x: .77, speed: .69, phase: .66, length: 24, spacing: 10, fontSize: 11),
+  _MatrixColumnSpec(x: .85, speed: .97, phase: .21, length: 19, spacing: 12, fontSize: 10),
+  _MatrixColumnSpec(x: .93, speed: .81, phase: .77, length: 17, spacing: 13, fontSize: 9),
+];
 
 class _CodeMarkPainter extends CustomPainter {
   const _CodeMarkPainter({
