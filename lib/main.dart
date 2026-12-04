@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import 'data/unfinished_game_store.dart';
+import 'data/theme_mode_store.dart';
 import 'data/dictionary_cache.dart';
 import 'data/dictionary_sync_service.dart';
 import 'data/remote_dictionary_api.dart';
@@ -37,10 +38,12 @@ class DevAliasApp extends StatefulWidget {
     super.key,
     this.reduceMotion = false,
     this.enableAds = true,
+    this.themeModeStore,
   });
 
   final bool reduceMotion;
   final bool enableAds;
+  final ThemeModeStore? themeModeStore;
 
   @override
   State<DevAliasApp> createState() => _DevAliasAppState();
@@ -48,11 +51,15 @@ class DevAliasApp extends StatefulWidget {
 
 class _DevAliasAppState extends State<DevAliasApp> {
   ThemeMode _themeMode = ThemeMode.system;
+  late final ThemeModeStore _themeModeStore;
   var _showStartup = true;
+  var _hasSelectedTheme = false;
 
   @override
   void initState() {
     super.initState();
+    _themeModeStore = widget.themeModeStore ?? SecureThemeModeStore();
+    _loadThemeMode();
     if (widget.reduceMotion) {
       _showStartup = false;
     } else {
@@ -67,8 +74,32 @@ class _DevAliasAppState extends State<DevAliasApp> {
     }
   }
 
-  void _setThemeMode(ThemeMode themeMode) =>
-      setState(() => _themeMode = themeMode);
+  Future<void> _loadThemeMode() async {
+    try {
+      final themeMode = await _themeModeStore.load();
+      if (mounted && !_hasSelectedTheme) {
+        setState(() => _themeMode = themeMode);
+      }
+    } on Object {
+      // A missing secure-storage service must not block app startup.
+    }
+  }
+
+  void _setThemeMode(ThemeMode themeMode) {
+    setState(() {
+      _hasSelectedTheme = true;
+      _themeMode = themeMode;
+    });
+    unawaited(_saveThemeMode(themeMode));
+  }
+
+  Future<void> _saveThemeMode(ThemeMode themeMode) async {
+    try {
+      await _themeModeStore.save(themeMode);
+    } on Object {
+      // The visible choice remains active even if device storage is unavailable.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

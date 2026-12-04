@@ -8,6 +8,7 @@ import 'package:devalias/domain/round_word_result.dart';
 import 'package:devalias/domain/saved_game.dart';
 import 'package:devalias/domain/team.dart';
 import 'package:devalias/domain/word_category.dart';
+import 'package:devalias/data/theme_mode_store.dart';
 import 'package:devalias/main.dart';
 import 'package:devalias/screens/game_page.dart';
 import 'package:devalias/screens/account_page.dart';
@@ -94,8 +95,13 @@ void main() {
   testWidgets('Home menu offers system, light, and dark themes', (
     WidgetTester tester,
   ) async {
+    final themeStore = MemoryThemeModeStore();
     await tester.pumpWidget(
-      const DevAliasApp(reduceMotion: true, enableAds: false),
+      DevAliasApp(
+        reduceMotion: true,
+        enableAds: false,
+        themeModeStore: themeStore,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -117,6 +123,7 @@ void main() {
       tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
       ThemeMode.dark,
     );
+    expect(themeStore.themeMode, ThemeMode.dark);
   });
 
   testWidgets('Game controls advance cards and count guessed terms', (
